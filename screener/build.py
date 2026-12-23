@@ -36,7 +36,7 @@ def fix_units(bars):
 
 
 def build(stocks, out=ROOT / "public", source="", total=None, day_part=(None, 1.0)):
-    """stocks: איטרטור של {"symbol", "name", "sector", "marketCap", "bars"}."""
+    """stocks: איטרטור של {"symbol", "name", "sector", "bars", "ratios"}."""
     out = pathlib.Path(out)
     shutil.rmtree(out, ignore_errors=True)
     (out / "data" / "stocks").mkdir(parents=True)
@@ -55,7 +55,7 @@ def build(stocks, out=ROOT / "public", source="", total=None, day_part=(None, 1.
         if data["date"] == day_part[0] and data["relVolume"] is not None:
             data["relVolume"] /= day_part[1]  # באמצע היום משווים לחלק היחסי של היום, לא ליום מלא
         meta = {"symbol": s["symbol"], "name": s.get("name") or s["symbol"], "number": s.get("number"),
-                "nameHe": s.get("nameHe"), "sector": s.get("sector"), "marketCap": s.get("marketCap")}
+                "nameHe": s.get("nameHe"), "sector": s.get("sector"), "marketCap": None, **(s.get("ratios") or {})}
         rows.append({**meta, **data})
         offset = len(bars) - len(bars[-CHART_BARS:])
         for group in found.values():

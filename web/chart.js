@@ -56,6 +56,8 @@ fetch(`data/stocks/${fileName(symbol)}.json`, {cache: 'no-store'}).then(r => { i
     ['SMA20', perc(d.sma20)], ['SMA50', perc(d.sma50)], ['SMA200', perc(d.sma200)], ['52W High', perc(d.high52)],
     ['52W Low', perc(d.low52)], ['Perf Week', perc(d.perfWeek)], ['Perf Month', perc(d.perfMonth)], ['Perf Year', perc(d.perfYear)],
     ['From Support', perc(d.supportDist)], ['From Resistance', perc(d.resistanceDist)],
+    ['P/E', num(d.pe)], ['P/B', num(d.pb)], ['ROE', perc(d.roe)], ['Debt/Eq', num(d.debtEq)], ['Dividend', perc(d.divYield)],
+    ['Revenue', big(d.revenue)], ['Net Income', big(d.income)],
     ['Pattern', esc(d.patterns.join(', ') || '-')], ['Candle', esc(d.candles.join(', ') || '-')]];
   document.getElementById('stats').innerHTML = stats.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
   paint(d);

@@ -15,6 +15,11 @@ const FILTERS = [
   range('turnover', 'Avg Turnover (ILS)', steps([1e5, 5e5, 1e6, 5e6, 2e7], big)),
   range('relVolume', 'Relative Volume', steps([0.5, 1, 1.5, 2, 3], v => v)),
   range('sector', 'Sector', null),
+  range('pe', 'P/E', [['Profitable', above(0)], ...steps([10, 15, 20, 30], v => v)]),
+  range('pb', 'P/B', steps([1, 2, 3, 5], v => v)),
+  range('roe', 'ROE', [['Positive', above(0)], ['Negative', below(0)], ...steps([10, 15, 20], v => v + '%')]),
+  range('debtEq', 'Debt/Equity', steps([0.5, 1, 2], v => v)),
+  range('divYield', 'Dividend Yield', [['Pays a dividend', above(0)], ...[2, 4, 6].map(v => [`Over ${v}%`, above(v)])]),
   range('change', 'Change', [['Up', above(0)], ['Down', below(0)], ...steps([3, -3, 5, -5], v => v + '%')]),
   range('sma20', 'SMA20', sign('SMA20')),
   range('sma50', 'SMA50', sign('SMA50')),
@@ -35,6 +40,7 @@ const VIEWS = {
   Overview: [['sector', esc, 'Sector'], ['marketCap', big, 'Market Cap'], ['price', num, 'Price'], ['change', perc, 'Change'], ['volume', big, 'Volume']],
   Technical: [['price', num, 'Price'], ['change', perc, 'Change'], [...pc('sma20'), 'SMA20'], [...pc('sma50'), 'SMA50'], [...pc('sma200'), 'SMA200'], ['rsi', num, 'RSI'], [...pc('high52'), '52W High'], [...pc('low52'), '52W Low'], ['relVolume', num, 'Rel Vol']],
   Lines: [['price', num, 'Price'], ['change', perc, 'Change'], [...pc('supportDist'), 'From Support'], [...pc('resistanceDist'), 'From Resistance'], ['patterns', v => esc(v.join(', ') || '-'), 'Pattern'], ['candles', v => esc(v.join(', ') || '-'), 'Candle']],
+  Financial: [['marketCap', big, 'Market Cap'], ['pe', num, 'P/E'], ['pb', num, 'P/B'], [...pc('roe'), 'ROE'], ['debtEq', num, 'Debt/Eq'], [...pc('divYield'), 'Dividend'], ['revenue', big, 'Revenue'], ['income', big, 'Net Income'], ['price', num, 'Price']],
   Performance: [['price', num, 'Price'], [...pc('perfWeek'), 'Week'], [...pc('perfMonth'), 'Month'], [...pc('perfYear'), 'Year'], ['avgVolume', big, 'Avg Volume'], ['turnover', big, 'Turnover']],
 };
 let rows = [], view = 'Overview', sortKey = 'symbol', dir = 1, page = 0, supportOnly = false, latest = '';

@@ -4,10 +4,8 @@ on:
   push:
     branches: [main]
   schedule:
-    # שעות UTC. בישראל: חורף +2, קיץ +3
-    - cron: "41 8 * * 1-5"   # אחרי הפתיחה
-    - cron: "41 11 * * 1-5"  # אמצע היום
-    - cron: "41 15 * * 1-5"  # אחרי הסגירה
+    # כל רבע שעה, 06:07-16:52 UTC: מלפני הפתיחה ועד אחרי הסגירה, בחורף ובקיץ
+    - cron: "7,22,37,52 6-16 * * 1-5"
 permissions:
   contents: read
   pages: write
@@ -28,12 +26,13 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - id: week
-        run: echo "id=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4   # מספרי מניות מהדוחות, מתחדשים פעם בשבוע
+      - id: day
+        run: echo "id=$(TZ=Asia/Jerusalem date +%F)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4   # ההיסטוריה של היום והדוחות של השבוע
         with:
           path: cache
-          key: shares-${{ steps.week.outputs.id }}
+          key: data-${{ steps.day.outputs.id }}
+          restore-keys: data-
       - run: python run.py
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -117,10 +117,36 @@ def test_day_part():
     assert part(23, 17, 25) == 1 and part(25, 14, 0) == 1 and 0.49 < part(23, 13, 42) < 0.51
 
 
-def test_latest_share_count_and_stale_report():
+def test_latest_report_wins_and_stale_is_dropped():
     from sources import yahoo
-    point = lambda d, n: {"asOfDate": d, "reportedValue": {"raw": n}}
-    data = {"timeseries": {"result": [{"meta": {}, "annualOrdinarySharesNumber": [point("2025-12-31", 5)]},
-                                      {"meta": {}, "quarterlyOrdinarySharesNumber": [None, point("2026-06-30", 7)]}]}}
-    assert yahoo.parse_shares(data, dt.date(2026, 12, 1)) == 7
-    assert yahoo.parse_shares(data, dt.date(2029, 1, 1)) is None
+    point = lambda d, n, c="USD": {"asOfDate": d, "currencyCode": c, "reportedValue": {"raw": n}}
+    data = {"timeseries": {"result": [
+        {"meta": {}, "timestamp": [1], "annualNetIncomeCommonStockholders": [point("2025-12-31", 5)]},
+        {"trailingNetIncomeCommonStockholders": [None, point("2025-12-31", 6)]},
+        {"quarterlyOrdinarySharesNumber": [point("2026-06-30", 7)], "annualOrdinarySharesNumber": [point("2025-12-31", 1)]}]}}
+    facts = yahoo.parse_facts(data, dt.date(2026, 12, 1))
+    assert facts["income"] == [6, "USD"] and facts["shares"][0] == 7 and facts["debt"] is None
+    assert yahoo.parse_facts(data, dt.date(2029, 1, 1))["shares"] is None
+
+
+def test_ratios_convert_currency():
+    from screener import fundamentals
+    facts = {"shares": [1000, "ILS"], "income": [100, "USD"], "equity": [500, "USD"], "debt": [250, "USD"], "revenue": None}
+    r = fundamentals.ratios(facts, {"USD": 3.0, "ILS": 1.0}, [["2026-06-01", 30], ["2025-01-01", 99]], 600, "2026-12-23")
+    assert (r["marketCap"], r["pe"], r["pb"], r["roe"], r["debtEq"], r["divYield"]) == (6000, 20, 4, 20, 0.5, 5)
+    loss = fundamentals.ratios({**facts, "income": [-1, "USD"], "equity": [-5, "USD"]}, {"USD": 3.0}, [], 600, "2026-12-23")
+    assert loss["pe"] is loss["pb"] is loss["roe"] is loss["divYield"] is None
+    assert fundamentals.ratios(facts, {}, [], 600, "2026-12-23")["pe"] is None  # אין שער חליפין
+
+
+def test_second_run_of_the_day_uses_cache(tmp_path, monkeypatch):
+    import run
+    monkeypatch.setattr(run, "CACHE", tmp_path)
+    monkeypatch.setattr(run.yahoo, "load_map", lambda: {"1": "A.TA"})
+    monkeypatch.setattr(run.yahoo, "save_map", lambda m: None)
+    calls = []
+    monkeypatch.setattr(run.yahoo, "chart", lambda *a, **k: calls.append(1) or (wave(5), {"name": "A", "dividends": []}))
+    listed = [{"number": "1", "name": "A"}]
+    for today in ("2026-12-23", "2026-12-23", "2026-12-24"):
+        run.update_history(None, listed, today)
+    assert len(calls) == 2
