@@ -41,7 +41,7 @@ let rows = [], view = 'Overview', sortKey = 'symbol', dir = 1, page = 0, support
 const MIN_TURNOVER = 1e6;
 const KINDS = {rising: 'Rising line', horizontal: 'Horizontal', channel: 'Channel bottom', falling: 'Falling (check by eye)'};
 const isOnSupport = r => r.onSupport && r.date === latest && r.turnover >= MIN_TURNOVER;
-const SUPPORT_COLS = [['green', v => v ? '🟢' : '🔴', 'Candle'], ['onSupport', v => KINDS[v] || '-', 'Line'], ['supportDist', perc, 'From Support'], ['price', num, 'Price'], ['change', perc, 'Change'], ['turnover', big, 'Turnover']];
+const SUPPORT_COLS = [['green', v => v ? '🟢' : '🔴', 'Candle'], ['onSupport', v => KINDS[v] || '-', 'Line'], ['onSupportDist', perc, 'From Line'], ['price', num, 'Price'], ['change', perc, 'Change'], ['turnover', big, 'Turnover']];
 const $ = id => document.getElementById(id);
 
 function selected() {

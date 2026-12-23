@@ -74,7 +74,10 @@ def test_on_support():
     bars[50] = [day(50), 102, 103, 100.2, 102, 1000]
     bars[-1] = [day(99), 100.4, 101, 99, 100.9, 1000]
     line = {"start": 0, "slope": 0.0, "end": 100.0}
-    assert support.on_support(bars, [line], []) == "horizontal"
+    kind, dist = support.on_support(bars, [line], [])
+    assert kind == "horizontal" and round(dist, 1) == 0.9
+    other = {"start": 80, "slope": 0.0, "end": 120.0}  # קו אחר שלא עומד בתנאים לא משפיע על המרחק
+    assert support.on_support(bars, [other, line], [])[1] == dist
     assert support.on_support(bars, [{**line, "start": 60}], []) is None  # קצר מ-60
     bars[-1] = [day(99), 106, 108, 104, 107, 1000]
     assert support.on_support(bars, [line], []) is None

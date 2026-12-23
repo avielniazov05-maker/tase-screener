@@ -1,5 +1,5 @@
 """מניה שיושבת על תמיכה: תנאי הנגיעה והפסילה שהמשתמש הגדיר.
-מחזיר את סוג הקו (rising/horizontal/channel/falling) או None."""
+מחזיר (סוג הקו, מרחק המחיר מאותו קו באחוזים) או None."""
 from .lines import O, H, L, C
 
 
@@ -40,4 +40,6 @@ def on_support(bars, support, resistance):
     good = [ln for ln in support if qualifies(bars, ln)]
     if not good:
         return None
-    return kind(min(good, key=lambda ln: ln["start"]), resistance, bars[-1][C])
+    line = min(good, key=lambda ln: ln["start"])  # הארוך מבין הקווים שעומדים בתנאים
+    close = bars[-1][C]
+    return kind(line, resistance, close), (close / line["end"] - 1) * 100
