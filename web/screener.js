@@ -37,7 +37,11 @@ const VIEWS = {
   Lines: [['price', num, 'Price'], ['change', perc, 'Change'], [...pc('supportDist'), 'From Support'], [...pc('resistanceDist'), 'From Resistance'], ['patterns', v => esc(v.join(', ') || '-'), 'Pattern'], ['candles', v => esc(v.join(', ') || '-'), 'Candle']],
   Performance: [['price', num, 'Price'], [...pc('perfWeek'), 'Week'], [...pc('perfMonth'), 'Month'], [...pc('perfYear'), 'Year'], ['avgVolume', big, 'Avg Volume'], ['turnover', big, 'Turnover']],
 };
-let rows = [], view = 'Overview', sortKey = 'symbol', dir = 1, page = 0;
+let rows = [], view = 'Overview', sortKey = 'symbol', dir = 1, page = 0, supportOnly = false, latest = '';
+const MIN_TURNOVER = 1e6;
+const KINDS = {rising: 'Rising line', horizontal: 'Horizontal', channel: 'Channel bottom', falling: 'Falling (check by eye)'};
+const isOnSupport = r => r.onSupport && r.date === latest && r.turnover >= MIN_TURNOVER;
+const SUPPORT_COLS = [['green', v => v ? '🟢' : '🔴', 'Candle'], ['onSupport', v => KINDS[v] || '-', 'Line'], ['supportDist', perc, 'From Support'], ['price', num, 'Price'], ['change', perc, 'Change'], ['turnover', big, 'Turnover']];
 const $ = id => document.getElementById(id);
 
 function selected() {
@@ -45,13 +49,14 @@ function selected() {
   FILTERS.forEach(f => { const v = $('f_' + f.key).value; if (v !== '') s.set(f.key, v); });
   if ($('search').value) s.set('q', $('search').value);
   s.set('view', view);
+  if (supportOnly) s.set('onSupport', '1');
   return s;
 }
 function draw() {
   const q = $('search').value.trim().toLowerCase();
   const tests = FILTERS.map(f => [f, $('f_' + f.key).value]).filter(x => x[1] !== '')
     .map(([f, v]) => f.key === 'sector' ? r => r.sector === f.values[v] : r => f.opts[v][1](r[f.key]));
-  const list = rows.filter(r => tests.every(t => t(r)) && (!q || [r.symbol, r.name, r.nameHe, r.number].join(' ').toLowerCase().includes(q)));
+  const list = rows.filter(r => (!supportOnly || isOnSupport(r)) && tests.every(t => t(r)) && (!q || [r.symbol, r.name, r.nameHe, r.number].join(' ').toLowerCase().includes(q)));
   list.sort((a, b) => {
     const x = a[sortKey], y = b[sortKey];
     if (x == null || y == null) return (x == null) - (y == null);
@@ -61,7 +66,10 @@ function draw() {
   page = Math.min(page, pages - 1);
   $('count').textContent = `${list.length} of ${rows.length} stocks`;
   $('page').textContent = `${page + 1} / ${pages}`;
-  const cols = [['symbol', null, 'Ticker'], ['name', esc, 'Company'], ...VIEWS[view]];
+  const cols = [['symbol', null, 'Ticker'], ['name', esc, 'Company'], ...(supportOnly ? SUPPORT_COLS : VIEWS[view])];
+  $('onSupport').classList.toggle('on', supportOnly);
+  $('supportNote').hidden = !supportOnly;
+  $('tabs').hidden = supportOnly;
   $('head').innerHTML = '<tr>' + cols.map(c => `<th data-k="${c[0]}" class="${c[0] === 'symbol' || c[0] === 'name' ? 't' : ''}">${c[2]}</th>`).join('') + '</tr>';
   $('body').innerHTML = list.slice(page * PAGE, (page + 1) * PAGE).map(r => '<tr>' + cols.map(([k, f]) =>
     k === 'symbol' ? `<td class="t"><a href="stock.html?s=${encodeURIComponent(r.symbol)}">${esc(r.symbol)}</a></td>`
@@ -71,6 +79,7 @@ function draw() {
 }
 fetch('data/screener.json', {cache: 'no-store'}).then(r => r.json()).then(d => {
   rows = d.rows;
+  latest = rows.reduce((m, r) => r.date > m ? r.date : m, '');
   $('updated').textContent = `Updated ${d.updated} (Israel) · ${d.source}` + (d.skipped ? ` · ${d.skipped} of ${d.total} stocks had no data` : '');
   const sectors = [...new Set(rows.map(r => r.sector).filter(Boolean))].sort();
   const url = new URLSearchParams(location.search);
@@ -82,10 +91,12 @@ fetch('data/screener.json', {cache: 'no-store'}).then(r => r.json()).then(d => {
   FILTERS.forEach(f => { if (url.has(f.key)) $('f_' + f.key).value = url.get(f.key); $('f_' + f.key).onchange = () => { page = 0; draw(); }; });
   $('search').value = url.get('q') || '';
   if (VIEWS[url.get('view')]) view = url.get('view');
+  if (url.has('onSupport')) { supportOnly = true; sortKey = 'onSupport'; }
   draw();
 }).catch(e => { $('updated').textContent = 'Could not load data: ' + e.message; });
 $('search').oninput = () => { page = 0; draw(); };
-$('reset').onclick = () => { FILTERS.forEach(f => $('f_' + f.key).value = ''); $('search').value = ''; page = 0; draw(); };
+$('onSupport').onclick = () => { supportOnly = !supportOnly; sortKey = supportOnly ? 'onSupport' : 'symbol'; dir = 1; page = 0; draw(); };
+$('reset').onclick = () => { supportOnly = false; sortKey = 'symbol'; FILTERS.forEach(f => $('f_' + f.key).value = ''); $('search').value = ''; page = 0; draw(); };
 $('prev').onclick = () => { page = Math.max(0, page - 1); draw(); };
 $('next').onclick = () => { page++; draw(); };
 $('tabs').onclick = e => { if (e.target.tagName === 'BUTTON') { view = e.target.textContent; draw(); } };

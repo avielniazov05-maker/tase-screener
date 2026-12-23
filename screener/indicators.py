@@ -1,5 +1,5 @@
 """הנתונים שמוצגים ומסוננים בטבלה. None = אין מספיק היסטוריה, לא ממציאים."""
-from . import lines
+from . import lines, support
 from .lines import O, H, L, C, V
 
 
@@ -85,7 +85,7 @@ def row(bars):
         "high52": pct(b[C], hi), "low52": pct(b[C], lo),
         "perfWeek": pct(b[C], close_ago(5)), "perfMonth": pct(b[C], close_ago(21)),
         "perfYear": pct(b[C], close_ago(251)),
-        "atr": a, "green": b[C] > b[O], "candles": candles(bars), "patterns": patterns(sup, res, a),
+        "atr": a, "green": b[C] > b[O], "onSupport": support.on_support(bars, sup, res), "candles": candles(bars), "patterns": patterns(sup, res, a),
     }
     for name, found in (("support", sup), ("resistance", res)):
         data[name + "Dist"] = pct(b[C], found[0]["end"]) if found else None

@@ -66,3 +66,15 @@ def test_shekel_days_are_converted_to_agorot():
     bars = [[day(0), 9.9, 10, 9.8, 9.9, 1], [day(1), 1000, 1010, 990, 1000, 1], [day(2), 10.1, 10.2, 10, 10.1, 1],
             [day(3), 1020, 1030, 1000, 1020, 1]]
     assert [round(b[4]) for b in build.clean(bars)] == [990, 1000, 1010, 1020]
+
+
+def test_on_support():
+    from screener import support
+    bars = [[day(i), 106, 108, 104, 106, 1000] for i in range(100)]
+    bars[50] = [day(50), 102, 103, 100.2, 102, 1000]
+    bars[-1] = [day(99), 100.4, 101, 99, 100.9, 1000]
+    line = {"start": 0, "slope": 0.0, "end": 100.0}
+    assert support.on_support(bars, [line], []) == "horizontal"
+    assert support.on_support(bars, [{**line, "start": 60}], []) is None  # קצר מ-60
+    bars[-1] = [day(99), 106, 108, 104, 107, 1000]
+    assert support.on_support(bars, [line], []) is None

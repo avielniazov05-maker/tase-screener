@@ -20,3 +20,5 @@ canvas{width:100%;height:460px;border:1px solid #d3d6db}
 .stats div{display:flex;justify-content:space-between;border:1px solid #e1e3e6;padding:3px 8px}
 .pager{margin:8px 0;display:flex;gap:8px;align-items:center}
 .note{color:#666;font-size:12px}
+.toggle{font-weight:bold}
+.toggle.on{background:#0096dc;color:#fff;border-color:#0096dc}
