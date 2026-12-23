@@ -1,0 +1,69 @@
+"""בונה את קובצי האתר מתוך מקור נתונים: public/data/screener.json + public/data/stocks/ID.json."""
+import datetime as dt
+import json
+import pathlib
+import re
+import shutil
+from zoneinfo import ZoneInfo
+
+from . import indicators
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+CHART_BARS = 250
+
+
+def clean(bars):
+    """זורק נרות חסרים או לא הגיוניים (יש כאלה במקורות חינמיים)."""
+    good = {}
+    for b in bars:
+        d, o, h, l, c, v = b
+        if None in (o, h, l, c) or min(o, h, l, c) <= 0:
+            continue
+        good[d] = [d, o, max(o, h, c), min(o, l, c), c, v or 0]
+    return fix_units([good[d] for d in sorted(good)])
+
+
+def fix_units(bars):
+    """Yahoo מדווח לפעמים בשקלים במקום באגורות (פי 100). מתקנים לאחור מהנר האחרון;
+    תנועה אמיתית של פי 10 ביום לא קורית."""
+    out, ref = [], bars[-1][4] if bars else None
+    for d, *ohlc, v in reversed(bars):
+        ohlc = [x * 100 if x * 10 < ref else x / 100 if x > ref * 10 else x for x in ohlc]
+        o, h, l, c = ohlc
+        out.append([d, o, max(o, h, c), min(o, l, c), c, v])
+        ref = c
+    return out[::-1]
+
+
+def build(stocks, out=ROOT / "public", source="", total=None):
+    """stocks: איטרטור של {"symbol", "name", "sector", "marketCap", "bars"}."""
+    out = pathlib.Path(out)
+    shutil.rmtree(out, ignore_errors=True)
+    (out / "data" / "stocks").mkdir(parents=True)
+    for f in (ROOT / "web").iterdir():
+        shutil.copy(f, out / f.name)
+    rows, skipped = [], []
+    for s in stocks:
+        bars = clean(s.get("bars") or [])
+        if len(bars) < 2:
+            skipped.append(s["symbol"])
+            continue
+        data, found = indicators.row(bars)
+        if s.get("avgVolume"):  # ממוצע רבעוני מגלובס, אמין יותר מההיסטוריה החינמית
+            data.update(avgVolume=s["avgVolume"], relVolume=data["volume"] / s["avgVolume"],
+                        turnover=s["avgVolume"] * data["price"] / 100)
+        meta = {"symbol": s["symbol"], "name": s.get("name") or s["symbol"], "number": s.get("number"),
+                "nameHe": s.get("nameHe"), "sector": s.get("sector"), "marketCap": s.get("marketCap")}
+        rows.append({**meta, **data})
+        offset = len(bars) - len(bars[-CHART_BARS:])
+        for group in found.values():
+            for ln in group:
+                ln["start"] = max(0, ln["start"] - offset)
+        name = re.sub(r"[^A-Za-z0-9.\-]", "_", s["symbol"])
+        (out / "data" / "stocks" / f"{name}.json").write_text(
+            json.dumps({**meta, **data, "lines": found, "bars": bars[-CHART_BARS:]}))
+    now = dt.datetime.now(ZoneInfo("Asia/Jerusalem")).strftime("%Y-%m-%d %H:%M")
+    (out / "data" / "screener.json").write_text(json.dumps(
+        {"updated": now, "source": source, "total": total or len(rows) + len(skipped),
+         "skipped": len(skipped), "rows": rows}, ensure_ascii=False))
+    return rows, skipped
