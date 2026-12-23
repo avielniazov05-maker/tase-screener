@@ -93,3 +93,34 @@ def test_line_follows_bodies_not_wicks():
 def test_flat_and_illiquid_stock_does_not_break():
     assert lines.find([[day(i), 10, 10, 10, 10, 0] for i in range(220)], 1) == []
     lines.find([[day(i), 10, 10 + (i % 50 == 0), 10, 10, 0] for i in range(220)], 1)
+
+
+def test_nearest_support_line_is_reported(monkeypatch):
+    far, near = ({"start": 0, "slope": 0, "end": e, "touches": 2, "status": st, "confidence": c}
+                 for e, st, c in ((60, 2, 0.9), (143, 1, 0.3)))
+    monkeypatch.setattr(lines, "find", lambda bars, side: [far, near] if side == 1 else [])
+    data, _ = indicators.row(wave())
+    assert data["supportStatus"] == 1 and abs(data["supportDist"]) < 6
+
+
+def test_relative_volume_midday(tmp_path):
+    bars = wave()
+    stock = {"symbol": "AAA", "bars": bars, "avgVolume": 2000}
+    half = build.build([stock], tmp_path / "a", day_part=(bars[-1][0], 0.5))[0][0]
+    old = build.build([stock], tmp_path / "b", day_part=("2030-01-01", 0.5))[0][0]
+    assert half["relVolume"] == 1 and old["relVolume"] == 0.5
+
+
+def test_day_part():
+    from sources import globes
+    part = lambda *a: globes.day_part([{"at": dt.datetime(2026, 12, *a)}, {"at": None}])[1]
+    assert part(23, 17, 25) == 1 and part(25, 14, 0) == 1 and 0.49 < part(23, 13, 42) < 0.51
+
+
+def test_latest_share_count_and_stale_report():
+    from sources import yahoo
+    point = lambda d, n: {"asOfDate": d, "reportedValue": {"raw": n}}
+    data = {"timeseries": {"result": [{"meta": {}, "annualOrdinarySharesNumber": [point("2025-12-31", 5)]},
+                                      {"meta": {}, "quarterlyOrdinarySharesNumber": [None, point("2026-06-30", 7)]}]}}
+    assert yahoo.parse_shares(data, dt.date(2026, 12, 1)) == 7
+    assert yahoo.parse_shares(data, dt.date(2029, 1, 1)) is None

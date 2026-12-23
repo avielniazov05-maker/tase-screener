@@ -66,6 +66,7 @@ function draw() {
   page = Math.min(page, pages - 1);
   $('count').textContent = `${list.length} of ${rows.length} stocks`;
   $('page').textContent = `${page + 1} / ${pages}`;
+  $('active').textContent = tests.length ? `(${tests.length} active)` : '';
   const cols = [['symbol', null, 'Ticker'], ['name', esc, 'Company'], ...(supportOnly ? SUPPORT_COLS : VIEWS[view])];
   $('onSupport').classList.toggle('on', supportOnly);
   $('supportNote').hidden = !supportOnly;
@@ -73,10 +74,11 @@ function draw() {
   $('head').innerHTML = '<tr>' + cols.map(c => `<th data-k="${c[0]}" class="${c[0] === 'symbol' || c[0] === 'name' ? 't' : ''}">${c[2]}</th>`).join('') + '</tr>';
   $('body').innerHTML = list.slice(page * PAGE, (page + 1) * PAGE).map(r => '<tr>' + cols.map(([k, f]) =>
     k === 'symbol' ? `<td class="t"><a href="stock.html?s=${encodeURIComponent(r.symbol)}">${esc(r.symbol)}</a></td>`
-      : `<td class="${k === 'name' ? 't' : ''}">${f(r[k])}</td>`).join('') + '</tr>').join('');
+      : `<td class="${k === 'name' ? 't name' : ''}"${k === 'name' ? ` title="${esc(r.name)}"` : ''}>${f(r[k])}</td>`).join('') + '</tr>').join('');
   $('tabs').innerHTML = Object.keys(VIEWS).map(v => `<button class="${v === view ? 'on' : ''}">${v}</button>`).join('');
   history.replaceState(null, '', '?' + selected());
 }
+if (matchMedia('(max-width: 640px)').matches) $('filterBox').open = false;
 fetch('data/screener.json', {cache: 'no-store'}).then(r => r.json()).then(d => {
   rows = d.rows;
   latest = rows.reduce((m, r) => r.date > m ? r.date : m, '');

@@ -21,8 +21,22 @@ def merge(history, meta):
     return past + [meta["today"]]
 
 
+def market_cap(session, symbol, price, shares):
+    """בש"ח: מספר המניות מהדוח האחרון כפול המחיר (באגורות). None אם אין דוח.
+    מספרי המניות בגלובס לא בשימוש: רבים מהם לא עודכנו מאז 2019."""
+    if symbol not in shares:
+        try:
+            shares[symbol] = yahoo.shares(session, symbol)
+        except yahoo.Blocked:
+            raise
+        except Exception as e:
+            print(f"{symbol} shares: {e}", flush=True)
+            return None
+    return shares[symbol] * price / 100 if shares[symbol] else None
+
+
 def collect(session, listed, report):
-    mapping = yahoo.load_map()
+    mapping, shares = yahoo.load_map(), yahoo.load_shares()
     try:
         for n, meta in enumerate(listed, 1):
             num = meta["number"]
@@ -30,7 +44,12 @@ def collect(session, listed, report):
                 if num not in mapping:
                     mapping[num] = yahoo.find_symbol(session, num, meta["name"])
                 symbol = mapping[num]
-                bars = merge(yahoo.history(session, symbol), meta) if symbol else []
+                history, name = yahoo.chart(session, symbol) if symbol else ([], None)
+                bars = merge(history, meta) if symbol else []
+                if name:
+                    meta = {**meta, "name": name}  # בגלובס השמות קטועים
+                if bars:
+                    meta = {**meta, "marketCap": market_cap(session, symbol, bars[-1][4], shares)}
             except yahoo.Blocked:
                 raise
             except Exception as e:
@@ -45,13 +64,14 @@ def collect(session, listed, report):
             yield {**meta, "symbol": symbol[:-3] if symbol else num, "bars": bars}
     finally:
         yahoo.save_map(mapping)
+        yahoo.save_shares(shares)
 
 
 def main(limit=None):
     session = requests.Session()
     listed = globes.stocks(session)[:limit]
     report = {"mismatch": []}
-    rows, skipped = build.build(collect(session, listed, report), source="Globes, Yahoo Finance", total=len(listed))
+    rows, skipped = build.build(collect(session, listed, report), day_part=globes.day_part(listed), source="Globes, Yahoo Finance", total=len(listed))
     print(f"בבורסה: {len(listed)} | באתר: {len(rows)} | בלי נתונים: {len(skipped)} | "
           f"אי-התאמה בין מקורות: {len(report['mismatch'])} {report['mismatch'][:10]}")
 

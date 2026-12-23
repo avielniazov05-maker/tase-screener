@@ -28,9 +28,20 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
+      - id: week
+        run: echo "id=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4   # מספרי מניות מהדוחות, מתחדשים פעם בשבוע
+        with:
+          path: cache
+          key: shares-${{ steps.week.outputs.id }}
       - run: python run.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
       - id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.deploy.outcome == 'failure'   # תקלה רגעית ב-GitHub: ניסיון שני
+        run: sleep 60
+      - if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4

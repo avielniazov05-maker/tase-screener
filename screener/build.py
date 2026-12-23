@@ -35,7 +35,7 @@ def fix_units(bars):
     return out[::-1]
 
 
-def build(stocks, out=ROOT / "public", source="", total=None):
+def build(stocks, out=ROOT / "public", source="", total=None, day_part=(None, 1.0)):
     """stocks: איטרטור של {"symbol", "name", "sector", "marketCap", "bars"}."""
     out = pathlib.Path(out)
     shutil.rmtree(out, ignore_errors=True)
@@ -52,6 +52,8 @@ def build(stocks, out=ROOT / "public", source="", total=None):
         if s.get("avgVolume"):  # ממוצע רבעוני מגלובס, אמין יותר מההיסטוריה החינמית
             data.update(avgVolume=s["avgVolume"], relVolume=data["volume"] / s["avgVolume"],
                         turnover=s["avgVolume"] * data["price"] / 100)
+        if data["date"] == day_part[0] and data["relVolume"] is not None:
+            data["relVolume"] /= day_part[1]  # באמצע היום משווים לחלק היחסי של היום, לא ליום מלא
         meta = {"symbol": s["symbol"], "name": s.get("name") or s["symbol"], "number": s.get("number"),
                 "nameHe": s.get("nameHe"), "sector": s.get("sector"), "marketCap": s.get("marketCap")}
         rows.append({**meta, **data})

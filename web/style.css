@@ -18,7 +18,7 @@ tbody tr:hover{background:#eef4ff}
 canvas{width:100%;height:460px;border:1px solid #d3d6db}
 .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));margin-top:8px}
 .stats div{display:flex;justify-content:space-between;border:1px solid #e1e3e6;padding:3px 8px}
-.pager{margin:8px 0;display:flex;gap:8px;align-items:center}
+.pager{margin:8px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .note{color:#666;font-size:12px}
 .toggle{font-weight:bold}
 .toggle.on{background:#0096dc;color:#fff;border-color:#0096dc}
@@ -27,3 +27,7 @@ canvas{width:100%;height:460px;border:1px solid #d3d6db}
 .quote b{font-size:30px}
 .quote span{font-size:20px;font-weight:bold}
 .quote small{color:#666}
+td.name{max-width:260px;overflow:hidden;text-overflow:ellipsis}
+summary{cursor:pointer;padding:4px 0;font-weight:bold}
+@media(max-width:640px){header{flex-wrap:wrap;gap:2px 18px}main{padding:8px}td.name{max-width:130px}canvas{height:340px}
+.filters select{width:150px}.pager button{padding:6px 10px}.pager #search{flex:1 1 100%;padding:6px;box-sizing:border-box}}

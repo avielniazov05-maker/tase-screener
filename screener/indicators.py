@@ -93,6 +93,7 @@ def row(bars):
                 onSupportHigh=(len(bars) >= lines.WINDOW and confidence >= lines.HIGH_CONFIDENCE)
                 if confidence is not None else None)
     for name, found in (("support", sup), ("resistance", res)):
-        data[name + "Dist"] = pct(b[C], found[0]["end"]) if found else None
-        data[name + "Status"] = found[0]["status"] if found else None
+        near = min(found, key=lambda ln: abs(b[C] - ln["end"])) if found else None  # הקו הקרוב למחיר
+        data[name + "Dist"] = pct(b[C], near["end"]) if near else None
+        data[name + "Status"] = near["status"] if near else None
     return data, {"support": sup, "resistance": res}

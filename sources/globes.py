@@ -40,20 +40,30 @@ def parse(e):
     f = {c.tag.replace(NS, ""): (c.text or "").strip() for c in e}
     sector = f.get("industry_sector") or None
     try:
-        day = dt.datetime.strptime(f.get("timestamp", ""), "%b %d %Y %I:%M%p").date().isoformat()
+        at = dt.datetime.strptime(f.get("timestamp", ""), "%b %d %Y %I:%M%p")
+        day = at.date().isoformat()
     except ValueError:
-        day = None
+        at = day = None
     o, h, l, c = (number(f.get(k)) for k in ("openPrice", "high", "low", "last"))
     volume = number(f.get("totVol")) or 0
-    cap = number(f.get("ShareMarketCap"))  # באלפי ש"ח
     return {
         "number": f["symbol"], "name": " ".join(f.get("name_en", "").split()) or f["symbol"],
         "nameHe": f.get("name_he"), "sector": SECTORS.get(sector, sector),
-        "marketCap": cap * 1000 if cap else None, "avgVolume": number(f.get("AverageQuarterTotVol")),
-        "prevClose": number(f.get("prevClose")), "last": c,
+        "avgVolume": number(f.get("AverageQuarterTotVol")),
+        "prevClose": number(f.get("prevClose")), "last": c, "at": at,
         # נר של היום רק אם היה מסחר
         "today": [day, o, h, l, c, volume] if day and volume and None not in (o, h, l, c) else None,
     }
+
+
+def day_part(listed):
+    """(תאריך, איזה חלק מיום המסחר עבר), לפי העסקה המאוחרת ביותר ולכן כולל את העיכוב של המקור.
+    מסחר מ-10:00 עד 17:25, ובשישי עד 14:00. לא מדויק בימים מקוצרים אחרים."""
+    at = max((s["at"] for s in listed if s["at"]), default=None)
+    if not at:
+        return None, 1.0
+    end = 14 * 60 if at.weekday() == 4 else 17 * 60 + 25
+    return at.date().isoformat(), min(1.0, max(0.05, (at.hour * 60 + at.minute - 600) / (end - 600)))
 
 
 def stocks(session):

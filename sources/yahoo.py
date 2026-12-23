@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 IL = ZoneInfo("Asia/Jerusalem")
 UA = {"User-Agent": "Mozilla/5.0"}
 MAP = pathlib.Path(__file__).with_name("symbols.json")
+SHARES = pathlib.Path(__file__).resolve().parent.parent / "cache" / "shares.json"
 
 
 class Blocked(Exception):
@@ -58,13 +59,49 @@ def parse(payload):
                                q.get("low", []), q.get("close", []), q.get("volume", []))]
 
 
-def history(session, symbol):
+def chart(session, symbol):
+    """(נרות, שם מלא). רשימה ריקה אם הסימול לא קיים."""
     r = _get(session, f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}",
              range="2y", interval="1d")
     if r.status_code == 404:
-        return []
+        return [], None
     r.raise_for_status()
-    return parse(r.json())
+    payload = r.json()
+    return parse(payload), payload["chart"]["result"][0]["meta"].get("longName")
+
+
+def history(session, symbol):
+    return chart(session, symbol)[0]
+
+
+def parse_shares(payload, today, max_age=550):
+    """מספר המניות מהדוח האחרון, או None אם אין דוח מהשנה וחצי האחרונות."""
+    found = [(p["asOfDate"], p["reportedValue"]["raw"])
+             for res in payload["timeseries"]["result"] for key, points in res.items()
+             if key.endswith("OrdinarySharesNumber") for p in points if p]
+    if not found:
+        return None
+    date, count = max(found)
+    return count if (today - dt.date.fromisoformat(date)).days <= max_age else None
+
+
+def shares(session, symbol):
+    today = dt.date.today()
+    end = int(time.time())
+    r = _get(session, f"https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/{symbol}",
+             delay=0.5, type="quarterlyOrdinarySharesNumber,annualOrdinarySharesNumber", period1=end - 3 * 365 * 86400, period2=end)
+    r.raise_for_status()
+    return parse_shares(r.json(), today)
+
+
+def load_shares():
+    """מספרי מניות שנשמרו בריצה קודמת מאותו שבוע (ב-GitHub: actions/cache)."""
+    return json.loads(SHARES.read_text()) if SHARES.exists() else {}
+
+
+def save_shares(m):
+    SHARES.parent.mkdir(exist_ok=True)
+    SHARES.write_text(json.dumps(m))
 
 
 def load_map():
