@@ -22,3 +22,8 @@ canvas{width:100%;height:460px;border:1px solid #d3d6db}
 .note{color:#666;font-size:12px}
 .toggle{font-weight:bold}
 .toggle.on{background:#0096dc;color:#fff;border-color:#0096dc}
+#title{margin-bottom:0}
+.quote{display:flex;gap:12px;align-items:baseline;margin:4px 0}
+.quote b{font-size:30px}
+.quote span{font-size:20px;font-weight:bold}
+.quote small{color:#666}

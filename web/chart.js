@@ -49,6 +49,8 @@ fetch(`data/stocks/${fileName(symbol)}.json`, {cache: 'no-store'}).then(r => { i
   document.title = `${d.symbol} – ${d.name}`;
   document.getElementById('title').textContent = `${d.symbol} · ${d.name}`;
   document.getElementById('sub').textContent = `${d.sector || ''}  Last candle: ${d.date}`;
+  document.getElementById('quote').innerHTML = `<b>${num(d.price)}</b><small>ILA</small>` +
+    (d.change == null ? '' : `<span class="${d.change > 0 ? 'up' : d.change < 0 ? 'down' : ''}">${d.change > 0 ? '+' : ''}${num(d.change)}%</span>`);
   const stats = [['Price', num(d.price)], ['Change', perc(d.change)], ['Market Cap', big(d.marketCap)], ['Volume', big(d.volume)],
     ['Avg Volume', big(d.avgVolume)], ['Rel Volume', num(d.relVolume)], ['RSI (14)', num(d.rsi)], ['ATR (14)', num(d.atr)],
     ['SMA20', perc(d.sma20)], ['SMA50', perc(d.sma50)], ['SMA200', perc(d.sma200)], ['52W High', perc(d.high52)],
