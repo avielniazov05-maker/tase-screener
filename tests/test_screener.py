@@ -74,10 +74,22 @@ def test_on_support():
     bars[50] = [day(50), 102, 103, 100.2, 102, 1000]
     bars[-1] = [day(99), 100.4, 101, 99, 100.9, 1000]
     line = {"start": 0, "slope": 0.0, "end": 100.0}
-    kind, dist = support.on_support(bars, [line], [])
+    kind, dist, _ = support.on_support(bars, [line], [])
     assert kind == "horizontal" and round(dist, 1) == 0.9
     other = {"start": 80, "slope": 0.0, "end": 120.0}  # קו אחר שלא עומד בתנאים לא משפיע על המרחק
     assert support.on_support(bars, [other, line], [])[1] == dist
     assert support.on_support(bars, [{**line, "start": 60}], []) is None  # קצר מ-60
     bars[-1] = [day(99), 106, 108, 104, 107, 1000]
     assert support.on_support(bars, [line], []) is None
+
+
+def test_line_follows_bodies_not_wicks():
+    bars = wave()
+    for i in (45, 100, 160):
+        bars[i][3] -= 15  # פתיל ארוך לא מזיז את הקו
+    assert abs(lines.find(bars, 1)[0]["end"] - lines.find(wave(), 1)[0]["end"]) < 1
+
+
+def test_flat_and_illiquid_stock_does_not_break():
+    assert lines.find([[day(i), 10, 10, 10, 10, 0] for i in range(220)], 1) == []
+    lines.find([[day(i), 10, 10 + (i % 50 == 0), 10, 10, 0] for i in range(220)], 1)

@@ -41,7 +41,7 @@ let rows = [], view = 'Overview', sortKey = 'symbol', dir = 1, page = 0, support
 const MIN_TURNOVER = 1e6;
 const KINDS = {rising: 'Rising line', horizontal: 'Horizontal', channel: 'Channel bottom', falling: 'Falling (check by eye)'};
 const isOnSupport = r => r.onSupport && r.date === latest && r.turnover >= MIN_TURNOVER;
-const SUPPORT_COLS = [['green', v => v ? '🟢' : '🔴', 'Candle'], ['onSupport', v => KINDS[v] || '-', 'Line'], ['onSupportDist', perc, 'From Line'], ['price', num, 'Price'], ['change', perc, 'Change'], ['turnover', big, 'Turnover']];
+const SUPPORT_COLS = [['green', v => v ? '🟢' : '🔴', 'Candle'], ['onSupportHigh', v => v ? '<b class="up">High</b>' : 'Normal', 'Confidence'], ['onSupport', v => KINDS[v] || '-', 'Line'], ['onSupportDist', perc, 'From Line'], ['price', num, 'Price'], ['change', perc, 'Change'], ['turnover', big, 'Turnover']];
 const $ = id => document.getElementById(id);
 
 function selected() {
@@ -60,7 +60,7 @@ function draw() {
   list.sort((a, b) => {
     const x = a[sortKey], y = b[sortKey];
     if (x == null || y == null) return (x == null) - (y == null);
-    return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y))) * dir;
+    return (typeof x !== 'string' ? x - y : String(x).localeCompare(String(y))) * dir;
   });
   const pages = Math.max(1, Math.ceil(list.length / PAGE));
   page = Math.min(page, pages - 1);
@@ -91,11 +91,11 @@ fetch('data/screener.json', {cache: 'no-store'}).then(r => r.json()).then(d => {
   FILTERS.forEach(f => { if (url.has(f.key)) $('f_' + f.key).value = url.get(f.key); $('f_' + f.key).onchange = () => { page = 0; draw(); }; });
   $('search').value = url.get('q') || '';
   if (VIEWS[url.get('view')]) view = url.get('view');
-  if (url.has('onSupport')) { supportOnly = true; sortKey = 'onSupport'; }
+  if (url.has('onSupport')) { supportOnly = true; sortKey = 'onSupportHigh'; dir = -1; }
   draw();
 }).catch(e => { $('updated').textContent = 'Could not load data: ' + e.message; });
 $('search').oninput = () => { page = 0; draw(); };
-$('onSupport').onclick = () => { supportOnly = !supportOnly; sortKey = supportOnly ? 'onSupport' : 'symbol'; dir = 1; page = 0; draw(); };
+$('onSupport').onclick = () => { supportOnly = !supportOnly; sortKey = supportOnly ? 'onSupportHigh' : 'symbol'; dir = supportOnly ? -1 : 1; page = 0; draw(); };
 $('reset').onclick = () => { supportOnly = false; sortKey = 'symbol'; FILTERS.forEach(f => $('f_' + f.key).value = ''); $('search').value = ''; page = 0; draw(); };
 $('prev').onclick = () => { page = Math.max(0, page - 1); draw(); };
 $('next').onclick = () => { page++; draw(); };

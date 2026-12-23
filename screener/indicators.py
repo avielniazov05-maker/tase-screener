@@ -87,7 +87,11 @@ def row(bars):
         "perfYear": pct(b[C], close_ago(251)),
         "atr": a, "green": b[C] > b[O], "candles": candles(bars), "patterns": patterns(sup, res, a),
     }
-    data["onSupport"], data["onSupportDist"] = support.on_support(bars, sup, res) or (None, None)
+    kind, dist, confidence = support.on_support(bars, sup, res) or (None, None, None)
+    data.update(onSupport=kind, onSupportDist=dist,
+                # המודל נבחן רק על מניות עם 200 ימי מסחר ומעלה
+                onSupportHigh=(len(bars) >= lines.WINDOW and confidence >= lines.HIGH_CONFIDENCE)
+                if confidence is not None else None)
     for name, found in (("support", sup), ("resistance", res)):
         data[name + "Dist"] = pct(b[C], found[0]["end"]) if found else None
         data[name + "Status"] = found[0]["status"] if found else None
