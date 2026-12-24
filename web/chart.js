@@ -36,7 +36,7 @@ function chart(d) {
     manual = [mid - half, mid + half]; draw();
   }
   function tag(text, x, y, w) {
-    g.fillStyle = '#262931'; g.fillRect(x, y - 9, w, 18); g.fillStyle = '#fff'; g.fillText(text, x + 4, y + 4);
+    g.fillStyle = '#3a404c'; g.fillRect(x, y - 9, w, 18); g.fillStyle = '#fff'; g.fillText(text, x + 4, y + 4);
   }
   function draw() {
     const dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight, w = width(), h = height();
@@ -45,17 +45,17 @@ function chart(d) {
     const x = i => (i - from + 0.5) * step, y = v => TOP + (hi - v) / (hi - lo) * plot();
     box = {lo, hi, step};
     const first = Math.max(0, Math.floor(from) - 1), last = Math.min(n - 1, Math.ceil(to));
-    g.strokeStyle = '#eee';
+    g.strokeStyle = '#1d2026';
     for (let k = 0; k <= 5; k++) {
       const v = lo + (hi - lo) * k / 5;
       g.beginPath(); g.moveTo(0, y(v)); g.lineTo(w, y(v)); g.stroke();
-      g.fillStyle = '#666'; g.fillText(num(v, digits), w + 4, y(v) + 4);
+      g.fillStyle = '#9aa0aa'; g.fillText(num(v, digits), w + 4, y(v) + 4);
     }
     const daily = to - from < 70; let labelled = -1e9;
     for (let i = Math.max(1, first); i <= last; i++) {
       const day = bars[i][0], text = daily ? day.slice(8) + '/' + day.slice(5, 7) : day.slice(5, 7) + '/' + day.slice(2, 4);
       if ((daily || day.slice(0, 7) !== bars[i - 1][0].slice(0, 7)) && x(i) - labelled > 48 && x(i) > 14 && x(i) < w - 14) {
-        g.fillStyle = '#666'; g.fillText(text, x(i) - 14, H - 6); labelled = x(i);
+        g.fillStyle = '#9aa0aa'; g.fillText(text, x(i) - 14, H - 6); labelled = x(i);
       }
     }
     g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip();
@@ -63,8 +63,8 @@ function chart(d) {
     const body = Math.max(1, step * 0.7);
     for (let i = first; i <= last; i++) {
       const b = bars[i];
-      g.fillStyle = g.strokeStyle = b[4] >= b[1] ? '#1a9b4b' : '#d33'; g.lineWidth = 1;
-      g.globalAlpha = .35; g.fillRect(x(i) - body / 2, h - b[5] / top * VOLUME, body, b[5] / top * VOLUME); g.globalAlpha = 1;
+      g.fillStyle = g.strokeStyle = b[4] >= b[1] ? '#26b765' : '#f04848'; g.lineWidth = 1;
+      g.globalAlpha = .45; g.fillRect(x(i) - body / 2, h - b[5] / top * VOLUME, body, b[5] / top * VOLUME); g.globalAlpha = 1;
       g.beginPath(); g.moveTo(x(i), y(b[2])); g.lineTo(x(i), y(b[3])); g.stroke();
       g.fillRect(x(i) - body / 2, y(Math.max(b[1], b[4])), body, Math.max(1, Math.abs(y(b[1]) - y(b[4]))));
     }
@@ -73,14 +73,14 @@ function chart(d) {
       for (let i = first; i <= last; i++) if (values[i] != null) { started ? g.lineTo(x(i), y(values[i])) : g.moveTo(x(i), y(values[i])); started = true; }
       g.stroke();
     });
-    [['support', '#0096dc'], ['resistance', '#b432c8']].forEach(([kind, color]) => d.lines[kind].forEach(l => {
+    [['support', '#29b0ff'], ['resistance', '#d764ea']].forEach(([kind, color]) => d.lines[kind].forEach(l => {
       const at = i => l.end - l.slope * (n - 1 - i);
       g.strokeStyle = color; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x(l.start), y(at(l.start))); g.lineTo(x(n - 1), y(at(n - 1))); g.stroke();
     }));
     g.restore();
     const i = cursor ? Math.min(n - 1, Math.max(0, Math.round(from + cursor.x / step - 0.5))) : n - 1, b = bars[i];
     if (cursor && cursor.x < w && cursor.y < h) {
-      g.strokeStyle = '#777'; g.lineWidth = 1; g.setLineDash([4, 3]);
+      g.strokeStyle = '#8a909b'; g.lineWidth = 1; g.setLineDash([4, 3]);
       g.beginPath(); g.moveTo(x(i), 0); g.lineTo(x(i), h); g.moveTo(0, cursor.y); g.lineTo(w, cursor.y); g.stroke(); g.setLineDash([]);
       if (cursor.y <= TOP + plot()) tag(num(hi - (cursor.y - TOP) / plot() * (hi - lo), digits), w, cursor.y, AXIS);
       tag(b[0], Math.min(Math.max(0, x(i) - 34), w - 68), h + 10, 68);
