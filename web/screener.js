@@ -23,6 +23,7 @@ const FILTERS = [
   range('change', 'Change', [['Up', above(0)], ['Down', below(0)], ...steps([3, -3, 5, -5], v => v + '%')]),
   range('sma20', 'SMA20', sign('SMA20')),
   range('sma50', 'SMA50', sign('SMA50')),
+  range('sma100', 'SMA100', sign('SMA100')),
   range('sma200', 'SMA200', sign('SMA200')),
   range('rsi', 'RSI (14)', steps([30, 40, 50, 60, 70], v => v)),
   range('high52', '52-Week High', [['New high / within 1%', above(-1)], ['Within 5%', above(-5)], ['20% or more below', below(-20)]]),
@@ -38,7 +39,7 @@ const FILTERS = [
 const pc = k => [k, perc];
 const VIEWS = {
   Overview: [['sector', esc, 'Sector'], ['marketCap', big, 'Market Cap'], ['price', num, 'Price'], ['change', perc, 'Change'], ['volume', big, 'Volume']],
-  Technical: [['price', num, 'Price'], ['change', perc, 'Change'], [...pc('sma20'), 'SMA20'], [...pc('sma50'), 'SMA50'], [...pc('sma200'), 'SMA200'], ['rsi', num, 'RSI'], [...pc('high52'), '52W High'], [...pc('low52'), '52W Low'], ['relVolume', num, 'Rel Vol']],
+  Technical: [['price', num, 'Price'], ['change', perc, 'Change'], [...pc('sma20'), 'SMA20'], [...pc('sma50'), 'SMA50'], [...pc('sma100'), 'SMA100'], [...pc('sma200'), 'SMA200'], ['rsi', num, 'RSI'], [...pc('high52'), '52W High'], [...pc('low52'), '52W Low'], ['relVolume', num, 'Rel Vol']],
   Lines: [['price', num, 'Price'], ['change', perc, 'Change'], [...pc('supportDist'), 'From Support'], [...pc('resistanceDist'), 'From Resistance'], ['patterns', v => esc(v.join(', ') || '-'), 'Pattern'], ['candles', v => esc(v.join(', ') || '-'), 'Candle']],
   Financial: [['marketCap', big, 'Market Cap'], ['pe', num, 'P/E'], ['pb', num, 'P/B'], [...pc('roe'), 'ROE'], ['debtEq', num, 'Debt/Eq'], [...pc('divYield'), 'Dividend'], ['revenue', big, 'Revenue'], ['income', big, 'Net Income'], ['price', num, 'Price']],
   Performance: [['price', num, 'Price'], [...pc('perfWeek'), 'Week'], [...pc('perfMonth'), 'Month'], [...pc('perfYear'), 'Year'], ['avgVolume', big, 'Avg Volume'], ['turnover', big, 'Turnover']],

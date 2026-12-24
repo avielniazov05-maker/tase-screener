@@ -81,7 +81,7 @@ def row(bars):
         "volume": b[V], "avgVolume": avg, "relVolume": b[V] / avg if avg else None,
         "turnover": avg * b[C] / 100,  # מחזור כספי ממוצע בש"ח (המחיר באגורות)
         "sma20": pct(b[C], sma(bars, 20)), "sma50": pct(b[C], sma(bars, 50)),
-        "sma200": pct(b[C], sma(bars, 200)), "rsi": rsi(bars),
+        "sma100": pct(b[C], sma(bars, 100)), "sma200": pct(b[C], sma(bars, 200)), "rsi": rsi(bars),
         "high52": pct(b[C], hi), "low52": pct(b[C], lo),
         "perfWeek": pct(b[C], close_ago(5)), "perfMonth": pct(b[C], close_ago(21)),
         "perfYear": pct(b[C], close_ago(251)),

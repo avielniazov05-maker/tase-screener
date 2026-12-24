@@ -9,7 +9,7 @@ const AXIS = 58, BOTTOM = 20, TOP = 8, VOLUME = 70, YEAR = 250, MIN_BARS = 10;
 // גרף: גרירה מזיזה, גלגלת או שתי אצבעות מקרבות, גרירת ציר המחיר/התאריך מותחת, לחיצה כפולה מאפסת
 function chart(d) {
   const c = document.getElementById('chart'), info = document.getElementById('info'), g = c.getContext('2d');
-  const bars = d.bars, n = bars.length, averages = [[50, '#ff8f33'], [200, '#888']].map(([len, color]) => [sma(bars, len), color]);
+  const bars = d.bars, n = bars.length, averages = [[20, '#ffe14d'], [50, '#ff8f33'], [100, '#2fd6b5'], [200, '#ff9ec4']].map(([len, color]) => [sma(bars, len), color]);
   let from, to, manual = null, cursor = null, box;   // from..to: אינדקסים; manual: [נמוך, גבוה] או null = אוטומטי
 
   const show = count => { to = n + Math.max(1, Math.min(count, n) * 0.02); from = to - Math.min(count, n) * 1.02; manual = null; draw(); };
@@ -142,7 +142,7 @@ fetch(`data/stocks/${fileName(symbol)}.json`, {cache: 'no-store'}).then(r => { i
     (d.change == null ? '' : `<span class="${d.change > 0 ? 'up' : d.change < 0 ? 'down' : ''}">${d.change > 0 ? '+' : ''}${num(d.change)}%</span>`);
   const stats = [['Price', num(d.price)], ['Change', perc(d.change)], ['Market Cap', big(d.marketCap)], ['Volume', big(d.volume)],
     ['Avg Volume', big(d.avgVolume)], ['Rel Volume', num(d.relVolume)], ['RSI (14)', num(d.rsi)], ['ATR (14)', num(d.atr)],
-    ['SMA20', perc(d.sma20)], ['SMA50', perc(d.sma50)], ['SMA200', perc(d.sma200)], ['52W High', perc(d.high52)],
+    ['SMA20', perc(d.sma20)], ['SMA50', perc(d.sma50)], ['SMA100', perc(d.sma100)], ['SMA200', perc(d.sma200)], ['52W High', perc(d.high52)],
     ['52W Low', perc(d.low52)], ['Perf Week', perc(d.perfWeek)], ['Perf Month', perc(d.perfMonth)], ['Perf Year', perc(d.perfYear)],
     ['From Support', perc(d.supportDist)], ['From Resistance', perc(d.resistanceDist)],
     ['P/E', num(d.pe)], ['P/B', num(d.pb)], ['ROE', perc(d.roe)], ['Debt/Eq', num(d.debtEq)], ['Dividend', perc(d.divYield)],
