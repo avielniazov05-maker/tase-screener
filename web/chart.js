@@ -45,10 +45,8 @@ function chart(d) {
     const x = i => (i - from + 0.5) * step, y = v => TOP + (hi - v) / (hi - lo) * plot();
     box = {lo, hi, step};
     const first = Math.max(0, Math.floor(from) - 1), last = Math.min(n - 1, Math.ceil(to));
-    g.strokeStyle = '#1d2026';
     for (let k = 0; k <= 5; k++) {
       const v = lo + (hi - lo) * k / 5;
-      g.beginPath(); g.moveTo(0, y(v)); g.lineTo(w, y(v)); g.stroke();
       g.fillStyle = '#9aa0aa'; g.fillText(num(v, digits), w + 4, y(v) + 4);
     }
     const daily = to - from < 70; let labelled = -1e9;
