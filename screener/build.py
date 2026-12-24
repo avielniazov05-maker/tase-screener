@@ -66,6 +66,9 @@ def build(stocks, out=ROOT / "public", source="", total=None, day_part=(None, 1.
             data["change"] = (data["price"] / s["prevClose"] - 1) * 100  # מול הסגירה הרשמית, גם אם חסר נר
         at = str(s.get("at") or "")
         data["time"] = at[11:16] if at[:10] == data["date"] else None  # שעת העסקה האחרונה בגלובס, שעון ישראל
+        data["unreliable"] = bool(s.get("unreliable"))
+        if data["unreliable"]:  # הקווים נשענים על היסטוריה שגויה
+            data.update(onSupport=None, onSupportDist=None, onSupportHigh=None)
         if s.get("avgVolume"):  # ממוצע רבעוני מגלובס, אמין יותר מההיסטוריה החינמית
             data.update(avgVolume=s["avgVolume"], relVolume=data["volume"] / s["avgVolume"],
                         turnover=s["avgVolume"] * data["price"] / 100)

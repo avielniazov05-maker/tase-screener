@@ -139,7 +139,7 @@ function chart(d) {
 fetch(`data/stocks/${fileName(symbol)}.json`, {cache: 'no-store'}).then(r => { if (!r.ok) throw new Error('not found'); return r.json(); }).then(d => {
   document.title = `${d.symbol} – ${d.name}`;
   document.getElementById('title').textContent = `${d.symbol} · ${d.name}`;
-  document.getElementById('sub').textContent = [d.sector, `Last candle: ${d.date}${d.time ? ' ' + d.time : ''}`].filter(Boolean).join(' · ');
+  document.getElementById('sub').textContent = [d.sector, `Last candle: ${d.date}${d.time ? ' ' + d.time : ''}`].filter(Boolean).join(' · ') + (d.unreliable ? ' · ⚠ Price history does not match the official close, so lines and averages may be wrong' : '');
   document.getElementById('quote').innerHTML = `<b>${num(d.price)}</b><small>ILA</small>` +
     (d.change == null ? '' : `<span class="${d.change > 0 ? 'up' : d.change < 0 ? 'down' : ''}">${d.change > 0 ? '+' : ''}${num(d.change)}%</span>`);
   const stats = [['Price', num(d.price)], ['Change', perc(d.change)], ['Market Cap', big(d.marketCap)], ['Volume', big(d.volume)],

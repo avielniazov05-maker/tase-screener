@@ -167,9 +167,9 @@ def test_next_update():
 def test_missing_previous_day_is_found_and_filled():
     import run
     bar = lambda d, c: [d, c, c, c, c, 10]
-    history = {n: {"symbol": "A.TA", "bars": [bar("2026-12-21", 99), bar("2026-12-22", 100)]} for n in ("1", "2")}
+    history = {n: {"symbol": "A.TA", "bars": [bar("2026-12-21", 99), bar("2026-12-22", 100)], "tries": run.RETRIES} for n in ("1", "2")}
     meta = lambda n, prev: {"number": n, "prevClose": prev, "today": bar("2026-12-24", 104)}
-    listed = [meta("1", 103), meta("2", 100)]  # 2 לא נסחרה אתמול, ולכן לא חסר לה כלום
+    listed = [meta("1", 103), meta("2", 100)]  # 2 כבר נבדקה שוב ולא נסחרה אתמול
     assert run.missing_day(listed, history, {}, "2026-12-24", "2026-12-23") == ["1"]
     saved = {"1": {"2026-12-23": bar("2026-12-23", 103)}}
     assert run.missing_day(listed, history, saved, "2026-12-24", "2026-12-23") == []
@@ -203,3 +203,34 @@ def test_pages_load_versioned_files(tmp_path):
     for page in ("index.html", "stock.html"):
         links = re.findall(r'(?:src|href)="([\w.]+\.(?:js|css))(\?v=\w{8})?"', (tmp_path / page).read_text())
         assert len(links) >= 3 and all(version for _, version in links)
+
+
+def test_shekel_series_without_trade_today_becomes_agorot():
+    import run
+    history = [["2026-12-22", 5.2, 5.3, 5.1, 5.2, 0], ["2026-12-23", 5.29, 5.29, 5.29, 5.292, 0]]
+    bars = run.merge(history, {"today": None, "prevClose": 529.2})
+    assert abs(bars[-1][4] - 529.2) < 0.01 and abs(bars[0][4] - 520) < 0.01
+
+
+def test_small_move_is_still_noticed_as_missing_day():
+    import run
+    h = {"1": {"symbol": "A.TA", "bars": [["2026-12-22", 756, 757, 755, 756.3, 9]]}}
+    listed = [{"number": "1", "prevClose": 756.1, "today": None}]
+    assert run.missing_day(listed, h, {}, "2026-12-24", "2026-12-23") == ["1"]
+    h["1"]["tries"] = run.RETRIES
+    assert run.missing_day(listed, h, {}, "2026-12-24", "2026-12-23") == []
+
+
+def test_wrong_history_is_flagged_but_dividend_is_not(tmp_path, monkeypatch):
+    import run
+    monkeypatch.setattr(run, "CACHE", tmp_path)
+    bar = lambda d, c: [d, c, c, c, c, 9]
+    h = {"1": {"symbol": "A", "bars": [bar("2026-12-23", 622.8)]},
+         "2": {"symbol": "B", "bars": [bar("2026-12-23", 1000)], "dividends": [["2026-12-24", 80.0]]}}
+    listed = [{"number": "1", "prevClose": 769.1, "today": None}, {"number": "2", "prevClose": 920, "today": None}]
+    assert list(run.find_unreliable(listed, h, {}, "2026-12-24", "2026-12-23")) == ["1"]
+    later = [{"number": "1", "prevClose": 758, "today": None}]
+    h["1"]["bars"].append(bar("2026-12-24", 758))
+    assert list(run.find_unreliable(later, h, {}, "2026-12-25", "2026-12-24")) == ["1"]  # הקטע השגוי עדיין שם
+    h["1"]["bars"][0] = bar("2026-12-23", 769)
+    assert run.find_unreliable(later, h, {}, "2026-12-25", "2026-12-24") == {}
