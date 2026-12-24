@@ -234,3 +234,15 @@ def test_wrong_history_is_flagged_but_dividend_is_not(tmp_path, monkeypatch):
     assert list(run.find_unreliable(later, h, {}, "2026-12-25", "2026-12-24")) == ["1"]  # הקטע השגוי עדיין שם
     h["1"]["bars"][0] = bar("2026-12-23", 769)
     assert run.find_unreliable(later, h, {}, "2026-12-25", "2026-12-24") == {}
+
+
+def test_corrected_symbol_is_fetched_again_the_same_day(tmp_path, monkeypatch):
+    import run
+    monkeypatch.setattr(run, "CACHE", tmp_path)
+    monkeypatch.setattr(run.yahoo, "load_map", lambda: {"1": "ORA.TA", "2": None})
+    monkeypatch.setattr(run.yahoo, "save_map", lambda m: None)
+    asked = []
+    monkeypatch.setattr(run.yahoo, "chart", lambda s, symbol, events="": asked.append(symbol) or ([[1]], {}))
+    run.write("history.json", {"day": "d", "stocks": {n: {"symbol": None, "bars": []} for n in "12"}})
+    run.update_history(None, [{"number": "1", "name": "a"}, {"number": "2", "name": "b"}], "d")
+    assert asked == ["ORA.TA"]

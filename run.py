@@ -58,7 +58,9 @@ def update_history(session, listed, today):
     saved = read("history.json", {})
     stocks = saved["stocks"] if saved.get("day") == today else {}
     mapping = yahoo.load_map()
-    todo = [m for m in listed if m["number"] not in stocks]
+    todo = [m for m in listed if m["number"] not in stocks  # או שהסימול תוקן, או שלא הגיעו נתונים
+            or mapping.get(m["number"]) and (stocks[m["number"]]["symbol"] != mapping[m["number"]]
+                                             or not stocks[m["number"]]["bars"])]
     try:
         for n, meta in enumerate(todo, 1):
             num = meta["number"]
