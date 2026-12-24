@@ -4,46 +4,137 @@ function sma(bars, n) {
   let sum = 0;
   return bars.map((b, i) => { sum += b[4]; if (i >= n) sum -= bars[i - n][4]; return i >= n - 1 ? sum / n : null; });
 }
-function paint(d) {
-  const c = document.getElementById('chart'), dpr = window.devicePixelRatio || 1;
-  const W = c.clientWidth, H = c.clientHeight;
-  c.width = W * dpr; c.height = H * dpr;
-  const g = c.getContext('2d'); g.scale(dpr, dpr);
-  const bars = d.bars, n = bars.length, right = 58, volH = 70, bottom = 18, top = 8;
-  let lo = Math.min(...bars.map(b => b[3])), hi = Math.max(...bars.map(b => b[2]));
-  const pad = (hi - lo) * 0.04 || 1; lo -= pad; hi += pad;
-  const step = (W - right) / n, x = i => i * step + step / 2;
-  const plot = H - volH - bottom - top, y = v => top + (hi - v) / (hi - lo) * plot;
-  g.font = '11px Arial'; g.strokeStyle = '#eee'; g.fillStyle = '#666';
-  for (let k = 0; k <= 5; k++) {
-    const v = lo + (hi - lo) * k / 5;
-    g.beginPath(); g.moveTo(0, y(v)); g.lineTo(W - right, y(v)); g.stroke();
-    g.fillText(num(v, v > 100 ? 0 : 2), W - right + 4, y(v) + 4);
+const AXIS = 58, BOTTOM = 20, TOP = 8, VOLUME = 70, YEAR = 250, MIN_BARS = 10;
+
+// גרף: גרירה מזיזה, גלגלת או שתי אצבעות מקרבות, גרירת ציר המחיר/התאריך מותחת, לחיצה כפולה מאפסת
+function chart(d) {
+  const c = document.getElementById('chart'), info = document.getElementById('info'), g = c.getContext('2d');
+  const bars = d.bars, n = bars.length, averages = [[50, '#ff8f33'], [200, '#888']].map(([len, color]) => [sma(bars, len), color]);
+  let from, to, manual = null, cursor = null, box;   // from..to: אינדקסים; manual: [נמוך, גבוה] או null = אוטומטי
+
+  const show = count => { to = n + Math.max(1, Math.min(count, n) * 0.02); from = to - Math.min(count, n) * 1.02; manual = null; draw(); };
+  const width = () => c.clientWidth - AXIS, height = () => c.clientHeight - BOTTOM;
+  const plot = () => height() - VOLUME - TOP;
+  function autoRange() {
+    const seen = bars.slice(Math.max(0, Math.floor(from)), Math.max(1, Math.ceil(to)));
+    const list = seen.length ? seen : bars.slice(-1);
+    const lo = Math.min(...list.map(b => b[3])), hi = Math.max(...list.map(b => b[2])), pad = (hi - lo) * 0.04 || hi * 0.01;
+    return [lo - pad, hi + pad];
   }
-  const maxV = Math.max(1, ...bars.map(b => b[5]));
-  let month = '';
-  bars.forEach((b, i) => {
-    const up = b[4] >= b[1], color = up ? '#1a9b4b' : '#d33', w = Math.max(1, step * 0.7);
-    g.fillStyle = g.strokeStyle = color; g.lineWidth = 1;
-    g.beginPath(); g.moveTo(x(i), y(b[2])); g.lineTo(x(i), y(b[3])); g.stroke();
-    g.fillRect(x(i) - w / 2, y(Math.max(b[1], b[4])), w, Math.max(1, Math.abs(y(b[1]) - y(b[4]))));
-    g.globalAlpha = .35; g.fillRect(x(i) - w / 2, H - bottom - b[5] / maxV * volH, w, b[5] / maxV * volH); g.globalAlpha = 1;
-    const m = b[0].slice(0, 7);
-    if (m !== month) { month = m; if (i > 3) { g.fillStyle = '#666'; g.fillText(m.slice(5) + '/' + m.slice(2, 4), x(i) - 12, H - 5); } }
-  });
-  g.save(); g.beginPath(); g.rect(0, 0, W - right, top + plot); g.clip();
-  [[50, '#ff8f33'], [200, '#888']].forEach(([len, color]) => {
-    g.strokeStyle = color; g.beginPath(); let started = false;
-    sma(bars, len).forEach((v, i) => { if (v == null) return; started ? g.lineTo(x(i), y(v)) : g.moveTo(x(i), y(v)); started = true; });
-    g.stroke();
-  });
-  [['support', '#0096dc'], ['resistance', '#b432c8']].forEach(([kind, color]) => {
-    d.lines[kind].forEach(l => {
+  function limit() {   // לא מאבדים את הגרף מחוץ למסך
+    const span = Math.min(Math.max(to - from, MIN_BARS), n * 1.5);
+    to = Math.min(Math.max(to, MIN_BARS / 2), n + span * 0.5);
+    from = to - span;
+    if (from > n - 3) { from = n - 3; to = from + span; }
+  }
+  function zoomX(factor, at) {   // at: האינדקס שנשאר במקום
+    const span = Math.min(Math.max((to - from) * factor, MIN_BARS), n * 1.5), part = (at - from) / (to - from);
+    from = at - span * part; to = from + span; limit(); draw();
+  }
+  function zoomY(factor, range) {
+    const [lo, hi] = range || manual || autoRange(), mid = (lo + hi) / 2, half = (hi - lo) / 2 * factor;
+    manual = [mid - half, mid + half]; draw();
+  }
+  function tag(text, x, y, w) {
+    g.fillStyle = '#262931'; g.fillRect(x, y - 9, w, 18); g.fillStyle = '#fff'; g.fillText(text, x + 4, y + 4);
+  }
+  function draw() {
+    const dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight, w = width(), h = height();
+    c.width = W * dpr; c.height = H * dpr; g.scale(dpr, dpr); g.font = '11px Arial';
+    const [lo, hi] = manual || autoRange(), step = w / (to - from), digits = hi - lo > 50 ? 0 : 2;
+    const x = i => (i - from + 0.5) * step, y = v => TOP + (hi - v) / (hi - lo) * plot();
+    box = {lo, hi, step};
+    const first = Math.max(0, Math.floor(from) - 1), last = Math.min(n - 1, Math.ceil(to));
+    g.strokeStyle = '#eee';
+    for (let k = 0; k <= 5; k++) {
+      const v = lo + (hi - lo) * k / 5;
+      g.beginPath(); g.moveTo(0, y(v)); g.lineTo(w, y(v)); g.stroke();
+      g.fillStyle = '#666'; g.fillText(num(v, digits), w + 4, y(v) + 4);
+    }
+    const daily = to - from < 70; let labelled = -1e9;
+    for (let i = Math.max(1, first); i <= last; i++) {
+      const day = bars[i][0], text = daily ? day.slice(8) + '/' + day.slice(5, 7) : day.slice(5, 7) + '/' + day.slice(2, 4);
+      if ((daily || day.slice(0, 7) !== bars[i - 1][0].slice(0, 7)) && x(i) - labelled > 48 && x(i) > 14 && x(i) < w - 14) {
+        g.fillStyle = '#666'; g.fillText(text, x(i) - 14, H - 6); labelled = x(i);
+      }
+    }
+    g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip();
+    let top = 1; for (let i = first; i <= last; i++) top = Math.max(top, bars[i][5]);
+    const body = Math.max(1, step * 0.7);
+    for (let i = first; i <= last; i++) {
+      const b = bars[i];
+      g.fillStyle = g.strokeStyle = b[4] >= b[1] ? '#1a9b4b' : '#d33'; g.lineWidth = 1;
+      g.globalAlpha = .35; g.fillRect(x(i) - body / 2, h - b[5] / top * VOLUME, body, b[5] / top * VOLUME); g.globalAlpha = 1;
+      g.beginPath(); g.moveTo(x(i), y(b[2])); g.lineTo(x(i), y(b[3])); g.stroke();
+      g.fillRect(x(i) - body / 2, y(Math.max(b[1], b[4])), body, Math.max(1, Math.abs(y(b[1]) - y(b[4]))));
+    }
+    averages.forEach(([values, color]) => {
+      g.strokeStyle = color; g.beginPath(); let started = false;
+      for (let i = first; i <= last; i++) if (values[i] != null) { started ? g.lineTo(x(i), y(values[i])) : g.moveTo(x(i), y(values[i])); started = true; }
+      g.stroke();
+    });
+    [['support', '#0096dc'], ['resistance', '#b432c8']].forEach(([kind, color]) => d.lines[kind].forEach(l => {
       const at = i => l.end - l.slope * (n - 1 - i);
       g.strokeStyle = color; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x(l.start), y(at(l.start))); g.lineTo(x(n - 1), y(at(n - 1))); g.stroke();
-    });
-  });
-  g.restore();
+    }));
+    g.restore();
+    const i = cursor ? Math.min(n - 1, Math.max(0, Math.round(from + cursor.x / step - 0.5))) : n - 1, b = bars[i];
+    if (cursor && cursor.x < w && cursor.y < h) {
+      g.strokeStyle = '#777'; g.lineWidth = 1; g.setLineDash([4, 3]);
+      g.beginPath(); g.moveTo(x(i), 0); g.lineTo(x(i), h); g.moveTo(0, cursor.y); g.lineTo(w, cursor.y); g.stroke(); g.setLineDash([]);
+      if (cursor.y <= TOP + plot()) tag(num(hi - (cursor.y - TOP) / plot() * (hi - lo), digits), w, cursor.y, AXIS);
+      tag(b[0], Math.min(Math.max(0, x(i) - 34), w - 68), h + 10, 68);
+    }
+    const change = i ? (b[4] / bars[i - 1][4] - 1) * 100 : null;
+    info.innerHTML = `<b>${b[0]}</b> O ${num(b[1])} H ${num(b[2])} L ${num(b[3])} C ${num(b[4])} ${perc(i === n - 1 && d.change != null ? d.change : change)} Vol ${big(b[5])}`;
+  }
+
+  const place = e => { const r = c.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; };
+  const zone = p => p.x >= width() ? 'price' : p.y >= height() ? 'date' : 'plot';
+  const CURSORS = {price: 'ns-resize', date: 'ew-resize', plot: 'crosshair'};
+  const pointers = new Map(); let drag = null, pinch = null;
+  c.onpointerdown = e => {
+    const p = place(e); pointers.set(e.pointerId, p); c.setPointerCapture(e.pointerId);
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()], mid = (a.x + b.x) / 2;
+      pinch = {gap: Math.max(20, Math.abs(a.x - b.x)), from, to, at: from + mid / box.step}; drag = null; return;
+    }
+    drag = {zone: zone(p), p, from, to, range: manual || [box.lo, box.hi]};
+  };
+  c.onpointermove = e => {
+    const p = place(e); if (pointers.has(e.pointerId)) pointers.set(e.pointerId, p);
+    cursor = p;
+    if (pinch && pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      ({from, to} = pinch); zoomX(pinch.gap / Math.max(20, Math.abs(a.x - b.x)), pinch.at); return;
+    }
+    if (!drag) { c.style.cursor = CURSORS[zone(p)]; draw(); return; }
+    const dx = p.x - drag.p.x, dy = p.y - drag.p.y;
+    if (drag.zone === 'price') zoomY(Math.exp(dy / 150), drag.range);
+    else if (drag.zone === 'date') { ({from, to} = drag); zoomX(Math.exp(-dx / 200), to); }
+    else {
+      const move = dx / width() * (drag.to - drag.from); from = drag.from - move; to = drag.to - move; limit();
+      if (manual) { const v = dy / plot() * (drag.range[1] - drag.range[0]); manual = [drag.range[0] + v, drag.range[1] + v]; }
+      c.style.cursor = 'grabbing'; draw();
+    }
+  };
+  c.onpointerup = c.onpointercancel = e => { pointers.delete(e.pointerId); drag = null; if (pointers.size < 2) pinch = null; if (e.pointerType !== 'mouse') cursor = null; draw(); };
+  c.onpointerleave = () => { if (!drag && !pinch) { cursor = null; draw(); } };
+  c.ondblclick = e => { if (zone(place(e)) === 'price') { manual = null; draw(); } else show(YEAR); };
+  c.addEventListener('wheel', e => {
+    e.preventDefault();
+    const p = place(e), factor = Math.exp(Math.max(-100, Math.min(100, e.deltaY)) / 500);
+    if (zone(p) === 'price') zoomY(factor); else zoomX(factor, from + Math.min(p.x, width()) / box.step);
+  }, {passive: false});
+  // בטלפון: גלילה רגילה של הדף נשארת, חוץ מציר המחיר ומשתי אצבעות
+  c.addEventListener('touchstart', e => { if (e.touches.length > 1 || zone(place(e.touches[0])) === 'price') e.preventDefault(); }, {passive: false});
+  document.getElementById('tools').onclick = e => {
+    const action = e.target.dataset.do; if (!action) return;
+    if (action === 'in' || action === 'out') zoomX(action === 'in' ? 0.7 : 1.4, to);
+    else show(+action);
+  };
+  window.onresize = draw;
+  show(YEAR);
 }
 fetch(`data/stocks/${fileName(symbol)}.json`, {cache: 'no-store'}).then(r => { if (!r.ok) throw new Error('not found'); return r.json(); }).then(d => {
   document.title = `${d.symbol} – ${d.name}`;
@@ -60,6 +151,5 @@ fetch(`data/stocks/${fileName(symbol)}.json`, {cache: 'no-store'}).then(r => { i
     ['Revenue', big(d.revenue)], ['Net Income', big(d.income)],
     ['Pattern', esc(d.patterns.join(', ') || '-')], ['Candle', esc(d.candles.join(', ') || '-')]];
   document.getElementById('stats').innerHTML = stats.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
-  paint(d);
-  window.onresize = () => paint(d);
+  chart(d);
 }).catch(e => { document.getElementById('title').textContent = `No data for ${symbol} (${e.message})`; });

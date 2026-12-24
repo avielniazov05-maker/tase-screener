@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 from . import indicators
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-CHART_BARS = 250
+CHART_BARS = 500  # כל ההיסטוריה, להרחקה בגרף
 
 
 def clean(bars):

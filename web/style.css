@@ -31,3 +31,7 @@ td.name{max-width:260px;overflow:hidden;text-overflow:ellipsis}
 summary{cursor:pointer;padding:4px 0;font-weight:bold}
 @media(max-width:640px){header{flex-wrap:wrap;gap:2px 18px}main{padding:8px}td.name{max-width:130px}canvas{height:340px}
 .filters select{width:150px}.pager button{padding:6px 10px}.pager #search{flex:1 1 100%;padding:6px;box-sizing:border-box}}
+.tools{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:6px 0}
+.tools button{min-width:34px;padding:4px 8px;cursor:pointer}
+#info{margin-left:8px;font-size:12px}
+#chart{touch-action:pan-y;user-select:none;-webkit-user-select:none}
