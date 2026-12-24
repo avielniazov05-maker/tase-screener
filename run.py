@@ -16,11 +16,16 @@ from sources import globes, yahoo
 
 CACHE = pathlib.Path(__file__).resolve().parent / "cache"
 FACTS_DAYS = 7
+BENCHMARK = "LUMI.TA"  # נסחרת בכל יום מסחר
 
 
-def merge(history, meta):
-    """היסטוריה מ-Yahoo + הנר של היום מגלובס. None אם שני המקורות לא מסכימים על המחיר."""
+def merge(history, meta, saved=None):
+    """היסטוריה מ-Yahoo + הנר של היום מגלובס. None אם שני המקורות לא מסכימים על המחיר.
+    saved: נרות שנשמרו מגלובס בימים קודמים, לימים שחסרים ב-Yahoo."""
     bars = build.clean(history)
+    if bars and saved:
+        have = {b[0] for b in bars}
+        bars = sorted(bars + [b for d, b in saved.items() if d not in have and d > bars[0][0]])
     if not meta["today"]:
         return bars
     day = meta["today"][0]
@@ -68,6 +73,56 @@ def update_history(session, listed, today):
     return stocks
 
 
+def save_candles(listed):
+    """שומר את הנר של היום מגלובס (העדכון האחרון אחרי הסגירה קובע). {מספר נייר: {תאריך: נר}}, 10 ימים."""
+    candles = read("candles.json", {})
+    for meta in listed:
+        if meta["today"]:
+            mine = candles.setdefault(meta["number"], {})
+            mine[meta["today"][0]] = meta["today"]
+            for old in sorted(mine)[:-10]:
+                del mine[old]
+    write("candles.json", candles)
+    return candles
+
+
+def missing_day(listed, history, candles, market_day, prev_day):
+    """מניות שנסחרו ביום המסחר הקודם אבל הנר שלו חסר אצלנו: אין נר, והסגירה האחרונה שונה מזו של גלובס."""
+    out = []
+    for meta in listed:
+        h = history.get(meta["number"])
+        if not (h and h["symbol"] and h["bars"] and meta["prevClose"]):
+            continue
+        past = [b for b in merge(h["bars"], {**meta, "today": None}, candles.get(meta["number"])) if b[0] < market_day]
+        if past and past[-1][0] < prev_day and abs(past[-1][4] / meta["prevClose"] - 1) > 0.0005:
+            out.append(meta["number"])
+    return out
+
+
+def repair_history(session, listed, history, candles, today):
+    """Yahoo מפרסם לפעמים את יום המסחר הקודם באיחור. בודקים לפי לאומי אם הוא כבר קיים, ומושכים שוב מי שחסר לו."""
+    market_day = globes.day_part(listed)[0]
+    if not market_day:
+        return history
+    prev_day = max((b[0] for b in build.clean(yahoo.history(session, BENCHMARK)) if b[0] < market_day), default="")
+    todo = missing_day(listed, history, candles, market_day, prev_day)
+    if todo:
+        print(f"חסר הנר של {prev_day} ב-{len(todo)} מניות, מושך שוב", flush=True)
+    try:
+        for num in todo:
+            try:
+                bars, extra = yahoo.chart(session, history[num]["symbol"], events="div")
+                if bars:
+                    history[num] = {"symbol": history[num]["symbol"], "bars": bars, **extra}
+            except yahoo.Blocked:
+                raise
+            except Exception as e:
+                print(f"{num}: {e}", flush=True)
+    finally:
+        write("history.json", {"day": today, "stocks": history})
+    return history
+
+
 def update_facts(session, symbols, today):
     """דוחות מכל חברה, פעם בשבוע."""
     facts = read("facts.json", {})
@@ -103,11 +158,11 @@ def update_rates(session, facts, today):
     return rates
 
 
-def collect(listed, history, facts, rates, report):
+def collect(listed, history, candles, facts, rates, report):
     for meta in listed:
         h = history.get(meta["number"]) or {"symbol": None, "bars": []}
         symbol = h["symbol"]
-        bars = merge(h["bars"], meta) if symbol else []
+        bars = merge(h["bars"], meta, candles.get(meta["number"])) if symbol else []
         if bars is None:
             report["mismatch"].append(meta["name"])
             bars = []
@@ -121,6 +176,7 @@ def main(limit=None):
     today = dt.datetime.now(yahoo.IL).date().isoformat()
     listed = globes.stocks(session)[:limit]
     history = update_history(session, listed, today)
+    history = repair_history(session, listed, history, save_candles(listed), today)
     facts = update_facts(session, [h["symbol"] for h in history.values() if h["symbol"] and h["bars"]], today)
     rates = update_rates(session, facts, today)
     if len(history) < len(listed) * 0.9:
@@ -128,7 +184,7 @@ def main(limit=None):
     # אחרי משיכה ארוכה המחירים כבר ישנים, אז מושכים אותם שוב לפני הבנייה
     fresh = globes.stocks(session)[:limit] if time.monotonic() - started > 180 else listed
     report = {"mismatch": []}
-    rows, skipped = build.build(collect(fresh, history, facts, rates, report), day_part=globes.day_part(fresh),
+    rows, skipped = build.build(collect(fresh, history, save_candles(fresh), facts, rates, report), day_part=globes.day_part(fresh),
                                 source="Globes, Yahoo Finance", total=len(fresh))
     print(f"בבורסה: {len(fresh)} | באתר: {len(rows)} | בלי נתונים: {len(skipped)} | "
           f"אי-התאמה בין מקורות: {len(report['mismatch'])} {report['mismatch'][:10]}")

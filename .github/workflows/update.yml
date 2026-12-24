@@ -31,8 +31,10 @@ jobs:
       - uses: actions/cache@v4   # ההיסטוריה של היום והדוחות של השבוע
         with:
           path: cache
-          key: data-${{ steps.day.outputs.id }}
-          restore-keys: data-
+          key: data-${{ steps.day.outputs.id }}-${{ github.run_id }}   # נשמר בכל עדכון
+          restore-keys: |
+            data-${{ steps.day.outputs.id }}-
+            data-
       - run: python run.py
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -160,3 +160,29 @@ def test_next_update():
     assert wait(at(24, 17, 45)) == 5 * 60 + 1         # עדכון אחרון עם מחירי הסגירה
     assert wait(at(24, 17, 51)) is None and wait(at(25, 14, 30)) is None
     assert wait(at(26, 12, 0)) is None and wait(at(24, 5, 0)) is None
+
+
+def test_missing_previous_day_is_found_and_filled():
+    import run
+    bar = lambda d, c: [d, c, c, c, c, 10]
+    history = {n: {"symbol": "A.TA", "bars": [bar("2026-12-21", 99), bar("2026-12-22", 100)]} for n in ("1", "2")}
+    meta = lambda n, prev: {"number": n, "prevClose": prev, "today": bar("2026-12-24", 104)}
+    listed = [meta("1", 103), meta("2", 100)]  # 2 לא נסחרה אתמול, ולכן לא חסר לה כלום
+    assert run.missing_day(listed, history, {}, "2026-12-24", "2026-12-23") == ["1"]
+    saved = {"1": {"2026-12-23": bar("2026-12-23", 103)}}
+    assert run.missing_day(listed, history, saved, "2026-12-24", "2026-12-23") == []
+    assert [b[0][-2:] for b in run.merge(history["1"]["bars"], listed[0], saved["1"])] == ["21", "22", "23", "24"]
+
+
+def test_change_uses_official_previous_close(tmp_path):
+    bars = wave()
+    stock = {"symbol": "AAA", "bars": bars, "today": bars[-1], "prevClose": bars[-1][4] / 1.02}
+    assert abs(build.build([stock], tmp_path / "a")[0][0]["change"] - 2) < 1e-9
+
+
+def test_candles_are_kept_for_ten_days(tmp_path, monkeypatch):
+    import run
+    monkeypatch.setattr(run, "CACHE", tmp_path)
+    for i in range(12):
+        saved = run.save_candles([{"number": "1", "today": [day(i), 1, 1, 1, 1, 1]}])
+    assert sorted(saved["1"]) == [day(i) for i in range(2, 12)]
