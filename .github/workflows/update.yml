@@ -4,17 +4,17 @@ on:
   push:
     branches: [main]
   schedule:
-    # כל רבע שעה, 06:07-16:52 UTC: מלפני הפתיחה ועד אחרי הסגירה, בחורף ובקיץ
-    - cron: "7,22,37,52 6-16 * * 1-5"
+    # ניסיונות להתחיל את יום המסחר. GitHub מאחר ומדלג, ולכן מכאן והלאה job next ממשיך לבד
+    - cron: "7,37 5-14 * * 1-5"
 permissions:
   contents: read
   pages: write
   id-token: write
-concurrency:
-  group: pages
-  cancel-in-progress: false
 jobs:
   build:
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 90
     environment:
@@ -44,3 +44,24 @@ jobs:
         run: sleep 60
       - if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
+  next:   # מחכה, ומפעיל את העדכון הבא עד סוף יום המסחר
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    permissions:
+      contents: read
+      actions: write
+    concurrency:   # רק שרשרת אחת: עדכון חדש מחליף את זו שמחכה
+      group: next
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          seconds=$(python3 next_run.py "${{ needs.build.result }}")
+          if [ -z "$seconds" ]; then echo "end of trading day"; exit 0; fi
+          echo "next update in $seconds seconds"
+          sleep "$seconds"
+          gh workflow run update.yml --repo "$GITHUB_REPOSITORY" --ref main

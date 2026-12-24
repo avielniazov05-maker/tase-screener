@@ -150,3 +150,13 @@ def test_second_run_of_the_day_uses_cache(tmp_path, monkeypatch):
     for today in ("2026-12-23", "2026-12-23", "2026-12-24"):
         run.update_history(None, listed, today)
     assert len(calls) == 2
+
+
+def test_next_update():
+    from next_run import wait
+    at = lambda d, h, m: dt.datetime(2026, 12, d, h, m)
+    assert wait(at(24, 12, 0)) == 13 * 60 + 1 and wait(at(24, 12, 0), ok=False) == 45 * 60 + 1
+    assert wait(at(24, 8, 20)) == 2 * 3600 + 1        # לפני הפתיחה: עד 10:20
+    assert wait(at(24, 17, 45)) == 5 * 60 + 1         # עדכון אחרון עם מחירי הסגירה
+    assert wait(at(24, 17, 51)) is None and wait(at(25, 14, 30)) is None
+    assert wait(at(26, 12, 0)) is None and wait(at(24, 5, 0)) is None
