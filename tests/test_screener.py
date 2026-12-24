@@ -1,4 +1,5 @@
 import json
+import re
 import datetime as dt
 import math
 
@@ -195,3 +196,10 @@ def test_candle_time_is_shown_only_for_its_own_day(tmp_path):
     rows, _ = build.build([stock("A", bars[-1][0]), stock("B", "2030-01-01")], tmp_path / "a")
     assert [r["time"] for r in rows] == ["15:07", None]
     assert json.loads((tmp_path / "a/data/screener.json").read_text())["pricesAt"] == bars[-1][0] + " 15:07"
+
+
+def test_pages_load_versioned_files(tmp_path):
+    build.copy_web(tmp_path)
+    for page in ("index.html", "stock.html"):
+        links = re.findall(r'(?:src|href)="([\w.]+\.(?:js|css))(\?v=\w{8})?"', (tmp_path / page).read_text())
+        assert len(links) >= 3 and all(version for _, version in links)

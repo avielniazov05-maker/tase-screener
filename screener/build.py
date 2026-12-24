@@ -1,5 +1,6 @@
 """בונה את קובצי האתר מתוך מקור נתונים: public/data/screener.json + public/data/stocks/ID.json."""
 import datetime as dt
+import hashlib
 import json
 import pathlib
 import re
@@ -35,13 +36,25 @@ def fix_units(bars):
     return out[::-1]
 
 
+def copy_web(out):
+    """מעתיק את דפי האתר. לכתובת של כל קובץ JS/CSS נוספת גרסה לפי תוכנו, כדי שהדפדפן לא יציג קובץ ישן."""
+    files = {f.name: f.read_bytes() for f in (ROOT / "web").iterdir()}
+    for name, content in files.items():
+        if name.endswith(".html"):
+            text = content.decode()
+            for asset, body in files.items():
+                if asset.endswith((".js", ".css")):
+                    text = text.replace(f'"{asset}"', f'"{asset}?v={hashlib.sha256(body).hexdigest()[:8]}"')
+            content = text.encode()
+        (out / name).write_bytes(content)
+
+
 def build(stocks, out=ROOT / "public", source="", total=None, day_part=(None, 1.0)):
     """stocks: איטרטור של {"symbol", "name", "sector", "bars", "ratios"}."""
     out = pathlib.Path(out)
     shutil.rmtree(out, ignore_errors=True)
     (out / "data" / "stocks").mkdir(parents=True)
-    for f in (ROOT / "web").iterdir():
-        shutil.copy(f, out / f.name)
+    copy_web(out)
     rows, skipped = [], []
     for s in stocks:
         bars = clean(s.get("bars") or [])
