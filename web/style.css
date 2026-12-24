@@ -37,3 +37,5 @@ summary{cursor:pointer;padding:4px 0;font-weight:bold}
 .tools button{min-width:34px;padding:4px 8px;cursor:pointer}
 #info{margin-left:8px;font-size:12px}
 #chart{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.tv{padding:4px 10px;border-radius:3px;background:#2962ff;color:#fff;text-decoration:none;font-weight:bold}
+.tv:hover{background:#1e4bd8}

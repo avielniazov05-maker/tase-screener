@@ -138,6 +138,7 @@ function chart(d) {
 }
 fetch(`data/stocks/${fileName(symbol)}.json`, {cache: 'no-store'}).then(r => { if (!r.ok) throw new Error('not found'); return r.json(); }).then(d => {
   document.title = `${d.symbol} – ${d.name}`;
+  document.getElementById('tv').href = 'https://www.tradingview.com/chart/?symbol=' + encodeURIComponent('TASE:' + d.symbol);
   document.getElementById('title').textContent = `${d.symbol} · ${d.name}`;
   document.getElementById('sub').textContent = [d.sector, `Last candle: ${d.date}${d.time ? ' ' + d.time : ''}`].filter(Boolean).join(' · ') + (d.unreliable ? ' · ⚠ Price history does not match the official close, so lines and averages may be wrong' : '');
   document.getElementById('quote').innerHTML = `<b>${num(d.price)}</b><small>ILA</small>` +
