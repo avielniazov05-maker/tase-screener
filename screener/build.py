@@ -51,6 +51,8 @@ def build(stocks, out=ROOT / "public", source="", total=None, day_part=(None, 1.
         data, found = indicators.row(bars)
         if s.get("today") and s.get("prevClose") and bars[-1][0] == s["today"][0]:
             data["change"] = (data["price"] / s["prevClose"] - 1) * 100  # מול הסגירה הרשמית, גם אם חסר נר
+        at = str(s.get("at") or "")
+        data["time"] = at[11:16] if at[:10] == data["date"] else None  # שעת העסקה האחרונה בגלובס, שעון ישראל
         if s.get("avgVolume"):  # ממוצע רבעוני מגלובס, אמין יותר מההיסטוריה החינמית
             data.update(avgVolume=s["avgVolume"], relVolume=data["volume"] / s["avgVolume"],
                         turnover=s["avgVolume"] * data["price"] / 100)
@@ -68,6 +70,6 @@ def build(stocks, out=ROOT / "public", source="", total=None, day_part=(None, 1.
             json.dumps({**meta, **data, "lines": found, "bars": bars[-CHART_BARS:]}))
     now = dt.datetime.now(ZoneInfo("Asia/Jerusalem")).strftime("%Y-%m-%d %H:%M")
     (out / "data" / "screener.json").write_text(json.dumps(
-        {"updated": now, "source": source, "total": total or len(rows) + len(skipped),
+        {"updated": now, "pricesAt": max((f"{r['date']} {r['time']}" for r in rows if r["time"]), default=None), "source": source, "total": total or len(rows) + len(skipped),
          "skipped": len(skipped), "rows": rows}, ensure_ascii=False))
     return rows, skipped

@@ -76,6 +76,8 @@ function chart(d) {
       g.strokeStyle = color; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x(l.start), y(at(l.start))); g.lineTo(x(n - 1), y(at(n - 1))); g.stroke();
     }));
     g.restore();
+    g.font = 'bold 12px Arial'; g.fillStyle = '#e4e6ea';
+    g.fillText(`${d.symbol}  ${d.date}${d.time ? ' ' + d.time : ''}`, 8, 18); g.font = '11px Arial';
     const i = cursor ? Math.min(n - 1, Math.max(0, Math.round(from + cursor.x / step - 0.5))) : n - 1, b = bars[i];
     if (cursor && cursor.x < w && cursor.y < h) {
       g.strokeStyle = '#8a909b'; g.lineWidth = 1; g.setLineDash([4, 3]);
@@ -84,7 +86,7 @@ function chart(d) {
       tag(b[0], Math.min(Math.max(0, x(i) - 34), w - 68), h + 10, 68);
     }
     const change = i ? (b[4] / bars[i - 1][4] - 1) * 100 : null;
-    info.innerHTML = `<b>${b[0]}</b> O ${num(b[1])} H ${num(b[2])} L ${num(b[3])} C ${num(b[4])} ${perc(i === n - 1 && d.change != null ? d.change : change)} Vol ${big(b[5])}`;
+    info.innerHTML = `<b>${b[0]}${i === n - 1 && d.time ? ' ' + d.time : ''}</b> O ${num(b[1])} H ${num(b[2])} L ${num(b[3])} C ${num(b[4])} ${perc(i === n - 1 && d.change != null ? d.change : change)} Vol ${big(b[5])}`;
   }
 
   const place = e => { const r = c.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; };
@@ -137,7 +139,7 @@ function chart(d) {
 fetch(`data/stocks/${fileName(symbol)}.json`, {cache: 'no-store'}).then(r => { if (!r.ok) throw new Error('not found'); return r.json(); }).then(d => {
   document.title = `${d.symbol} – ${d.name}`;
   document.getElementById('title').textContent = `${d.symbol} · ${d.name}`;
-  document.getElementById('sub').textContent = `${d.sector || ''}  Last candle: ${d.date}`;
+  document.getElementById('sub').textContent = [d.sector, `Last candle: ${d.date}${d.time ? ' ' + d.time : ''}`].filter(Boolean).join(' · ');
   document.getElementById('quote').innerHTML = `<b>${num(d.price)}</b><small>ILA</small>` +
     (d.change == null ? '' : `<span class="${d.change > 0 ? 'up' : d.change < 0 ? 'down' : ''}">${d.change > 0 ? '+' : ''}${num(d.change)}%</span>`);
   const stats = [['Price', num(d.price)], ['Change', perc(d.change)], ['Market Cap', big(d.marketCap)], ['Volume', big(d.volume)],

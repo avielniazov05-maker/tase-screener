@@ -89,7 +89,7 @@ if (matchMedia('(max-width: 640px)').matches) $('filterBox').open = false;
 fetch('data/screener.json', {cache: 'no-store'}).then(r => r.json()).then(d => {
   rows = d.rows;
   latest = rows.reduce((m, r) => r.date > m ? r.date : m, '');
-  $('updated').textContent = `Updated ${d.updated} (Israel) · ${d.source}` + (d.skipped ? ` · ${d.skipped} of ${d.total} stocks had no data` : '');
+  $('updated').textContent = `Updated ${d.updated} (Israel) · ${d.pricesAt ? `Prices as of ${d.pricesAt} · ` : ''}${d.source}` + (d.skipped ? ` · ${d.skipped} of ${d.total} stocks had no data` : '');
   const sectors = [...new Set(rows.map(r => r.sector).filter(Boolean))].sort();
   const url = new URLSearchParams(location.search);
   $('filters').innerHTML = FILTERS.map(f => {

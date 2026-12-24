@@ -1,3 +1,4 @@
+import json
 import datetime as dt
 import math
 
@@ -186,3 +187,11 @@ def test_candles_are_kept_for_ten_days(tmp_path, monkeypatch):
     for i in range(12):
         saved = run.save_candles([{"number": "1", "today": [day(i), 1, 1, 1, 1, 1]}])
     assert sorted(saved["1"]) == [day(i) for i in range(2, 12)]
+
+
+def test_candle_time_is_shown_only_for_its_own_day(tmp_path):
+    bars = wave()
+    stock = lambda name, day_: {"symbol": name, "bars": bars, "at": f"{day_} 15:07:00"}
+    rows, _ = build.build([stock("A", bars[-1][0]), stock("B", "2030-01-01")], tmp_path / "a")
+    assert [r["time"] for r in rows] == ["15:07", None]
+    assert json.loads((tmp_path / "a/data/screener.json").read_text())["pricesAt"] == bars[-1][0] + " 15:07"
