@@ -136,9 +136,22 @@ function chart(d) {
   window.onresize = draw;
   show(YEAR);
 }
+// בטלפון הקישור נפתח באפליקציה של TradingView אם היא מותקנת, אחרת באתר
+function linkTradingView(symbol) {
+  const a = document.getElementById('tv'), android = /Android/i.test(navigator.userAgent);
+  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  // האפליקציה באייפון פותחת את /symbols/ אבל לא את /chart/?symbol= (apple-app-site-association שלהם)
+  const path = android || ios ? `www.tradingview.com/symbols/TASE-${encodeURIComponent(symbol)}/`
+    : 'www.tradingview.com/chart/?symbol=' + encodeURIComponent('TASE:' + symbol);
+  const web = 'https://' + path;
+  a.href = android
+    ? `intent://${path}#Intent;scheme=https;package=com.tradingview.tradingviewapp;S.browser_fallback_url=${encodeURIComponent(web)};end`
+    : web;
+  if (android || ios) a.removeAttribute('target');   // קישור בלשונית חדשה עלול להישאר בדפדפן
+}
 fetch(`data/stocks/${fileName(symbol)}.json`, {cache: 'no-store'}).then(r => { if (!r.ok) throw new Error('not found'); return r.json(); }).then(d => {
   document.title = `${d.symbol} – ${d.name}`;
-  document.getElementById('tv').href = 'https://www.tradingview.com/chart/?symbol=' + encodeURIComponent('TASE:' + d.symbol);
+  linkTradingView(d.symbol);
   document.getElementById('title').textContent = `${d.symbol} · ${d.name}`;
   document.getElementById('sub').textContent = [d.sector, `Last candle: ${d.date}${d.time ? ' ' + d.time : ''}`].filter(Boolean).join(' · ') + (d.unreliable ? ' · ⚠ Price history does not match the official close, so lines and averages may be wrong' : '');
   document.getElementById('quote').innerHTML = `<b>${num(d.price)}</b><small>ILA</small>` +
